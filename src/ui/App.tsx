@@ -1,0 +1,221 @@
+// The main window: Windows title bar, side menu, the boxed main panel and the boxed side panel.
+// Every screen uses the same shell, as in the week view mockup.
+import { useEffect, useState } from 'preact/hooks';
+import { hideSelf, minimizeSelf, openWindow, toggleMaximizeSelf } from '../bridge';
+import { focus } from '../focus';
+import { duration } from '../model/day';
+import { store } from '../model/store';
+import { engine } from '../sync/engine';
+import { finishFocusTask, quit } from '../shell';
+import { pendingProposals } from '../sync/proposals';
+import { Check, Confetti, Dial, MilestoneOrb, OrbitLogo, StreakBadges } from './art';
+import { IconCheck, IconCloud, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin } from './icons';
+import { ui, useSubscribe, type Screen } from './state';
+import { PlanScreen } from './plan/PlanScreen';
+import { TaskEditor } from './plan/TaskEditor';
+import { TaskMenu } from './plan/TaskMenu';
+import { BrainDump } from './plan/BrainDump';
+import { ClaudePanel } from './ClaudePanel';
+import { justDone, ListsScreen } from './ListsScreen';
+import { JourneyScreen, ReflectionPanel } from './JourneyScreen';
+import { SettingsScreen } from './SettingsScreen';
+import { Welcome } from './Welcome';
+
+export function TitleBar() {
+  useSubscribe(engine);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const failed = engine.phase === 'failed';
+  return (
+    <header class="titlebar" data-tauri-drag-region>
+      <OrbitLogo size={16} stroke={2} />
+      <span data-tauri-drag-region>Orbit</span>
+      <span class="drag" data-tauri-drag-region />
+      {engine.phase !== 'off' && (
+        <button class={`sync ${failed ? 'failed' : ''}`} style={{ border: 'none', background: 'transparent', font: 'inherit', padding: 0 }} title={failed ? engine.message : engine.repoName} onClick={() => ui.set({ screen: 'settings' })}>
+          <IconCloud ok={!failed} />
+          {failed ? 'Sync paused' : engine.statusText}
+        </button>
+      )}
+      <span style={{ display: 'flex' }}>
+        <button class="winbtn" aria-label="Minimise" onClick={() => void minimizeSelf()}><WinMin /></button>
+        <button class="winbtn" aria-label="Maximise" onClick={() => void toggleMaximizeSelf()}><WinMax /></button>
+        <button class="winbtn close" aria-label="Close" onClick={() => void (store.settings.closeToTray ? hideSelf() : quit())}><WinClose /></button>
+      </span>
+    </header>
+  );
+}
+
+const NAV: { id: Screen; label: string; icon: () => preact.JSX.Element }[] = [
+  { id: 'plan', label: 'Plan', icon: () => <IconPlan /> },
+  { id: 'lists', label: 'To-do lists', icon: () => <IconLists /> },
+  { id: 'progress', label: 'Progress', icon: () => <IconProgress /> },
+  { id: 'settings', label: 'Settings', icon: () => <IconSettings /> },
+];
+
+function FocusCard() {
+  useSubscribe(focus);
+  const s = focus.state();
+  const active = s.phase === 'running' || s.phase === 'paused';
+  const left = Math.ceil(s.remaining / 60);
+  const noise = s.noise === 'off' ? '' : `${s.noise[0].toUpperCase()}${s.noise.slice(1)} noise on`;
+  const subtitle = s.phase === 'finished' ? 'Session done' : s.phase === 'paused' ? 'Paused' : active ? noise || `${left} min left` : duration(s.minutes);
+  return (
+    <section aria-label="Focus" class="card" style={{ padding: '12px 14px 12px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <button style={{ border: 'none', background: 'transparent', padding: 0, display: 'flex' }} aria-label="Open the focus window" onClick={() => void openWindow('mini')}>
+        <Dial size={86} fraction={s.phase === 'idle' ? s.minutes / 60 : Math.min(1, s.remaining / 3600)} value={String(s.phase === 'idle' ? s.minutes : left)} />
+      </button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div class="cap">Focus</div>
+        <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{s.label || 'Focus time'}</div>
+        <div style={{ marginTop: 2, fontSize: 11, color: 'var(--text-3)' }}>{subtitle}</div>
+        <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+          <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label={s.phase === 'running' ? 'Pause focus' : 'Start focus'} onClick={() => focus.toggle()}>
+            {s.phase === 'running' ? <IconPause size={14} /> : <IconPlay size={12} />}
+          </button>
+          {s.taskId && active ? (
+            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Finish task" onClick={() => finishFocusTask()}>
+              <IconCheck size={14} />
+            </button>
+          ) : (
+            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Open the focus window" onClick={() => void openWindow('mini')}>
+              <IconMini size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function InboxCard() {
+  useSubscribe(store);
+  const list = store.defaultList;
+  const [text, setText] = useState('');
+  if (!list) return null;
+  const open = list.items.filter((i) => !i.done);
+  const recentDone = list.items.filter((i) => i.done && i.doneAt && Date.now() - Date.parse(i.doneAt) < 8000);
+  const shown = [...open.slice(0, 6), ...recentDone].slice(0, 7);
+  return (
+    <section aria-label="Inbox" class="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <button style={{ border: 'none', background: 'transparent', padding: 0 }} class="cap" onClick={() => ui.set({ screen: 'lists', listId: list.id })}>Inbox</button>
+        <span class="count">{open.length}</span>
+      </div>
+      <input class="field" style={{ width: '100%' }} aria-label="Add to inbox" placeholder="Add to inbox, press Enter" value={text}
+        onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && text.trim()) {
+            store.addItem(text, 'none', list.id);
+            setText('');
+          }
+        }} />
+      {shown.map((item) => (
+        <button key={item.id} class="step" style={{ height: 28, padding: '0 6px', color: item.done ? 'var(--text-3)' : '#fff' }} onClick={() => store.toggleItem(item.id, list.id)}>
+          <Check small state={item.done ? 'done' : undefined} ring={justDone(item)} />
+          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: item.done ? 'line-through' : 'none' }}>{item.title}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function Nav() {
+  useSubscribe(store, ui);
+  return (
+    <nav class="nav" aria-label="Main">
+      <div class="brand">
+        <OrbitLogo size={24} />
+        <span>Orbit</span>
+      </div>
+      <div class="navlist">
+        {NAV.map((n) => (
+          <button key={n.id} class={`navbtn ${ui.screen === n.id ? 'on' : ''}`} onClick={() => ui.set({ screen: n.id })}>
+            {n.icon()}
+            <span>{n.label}</span>
+          </button>
+        ))}
+      </div>
+      <FocusCard />
+      <InboxCard />
+      <div class="navfoot">
+        <StreakBadges streak={store.streak} completed={store.data.totalCompleted} />
+      </div>
+    </nav>
+  );
+}
+
+function Trophy() {
+  useSubscribe(store);
+  const m = store.pendingTrophy;
+  if (!m) return null;
+  return (
+    <div class="scrim" onClick={() => store.dismissTrophy()}>
+      <div class="dialog rise" style={{ width: 360, alignItems: 'center', padding: '28px 24px 20px', gap: 10, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+        <MilestoneOrb palette={m.palette} size={112} unlocked selected />
+        <div class="serif" style={{ fontSize: 26, marginTop: 14 }}>{m.name}</div>
+        <div class="cap">{m.days} day{m.days === 1 ? '' : 's'} · unlocked</div>
+        <button class="btn accent big" style={{ marginTop: 14, width: '100%' }} onClick={() => store.dismissTrophy()}>Keep going</button>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  useSubscribe(store, ui, engine);
+  const pending = pendingProposals(engine.proposals, store.data);
+
+  if (!store.data.onboarded) {
+    return (
+      <div class="app">
+        <TitleBar />
+        <Welcome />
+      </div>
+    );
+  }
+
+  let main: preact.JSX.Element;
+  let aside: preact.JSX.Element | null = null;
+  switch (ui.screen) {
+    case 'plan':
+      main = <PlanScreen />;
+      if (pending.length) aside = <ClaudePanel proposals={pending} />;
+      break;
+    case 'lists':
+      main = <ListsScreen />;
+      if (pending.length) aside = <ClaudePanel proposals={pending} />;
+      break;
+    case 'progress':
+      main = <JourneyScreen />;
+      aside = <ReflectionPanel />;
+      break;
+    case 'settings':
+      main = <SettingsScreen />;
+      break;
+  }
+
+  return (
+    <div class="app">
+      <TitleBar />
+      <div class="body">
+        <Nav />
+        <main class="panel">{main}</main>
+        {aside}
+      </div>
+      {ui.editor && <TaskEditor request={ui.editor} />}
+      {ui.brainDump && <BrainDump />}
+      {ui.menu && <TaskMenu request={ui.menu} />}
+      <Trophy />
+      <Confetti burst={ui.burst} />
+      {ui.toast && (
+        <div class="rise" role="status" style={{ position: 'fixed', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 70, padding: '9px 14px', borderRadius: 10, background: '#1c1c1e', border: '1px solid #343438', fontSize: 12.5, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
+          {ui.toast}
+        </div>
+      )}
+    </div>
+  );
+}
+

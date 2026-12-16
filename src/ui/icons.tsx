@@ -1,0 +1,65 @@
+// Line icons in the mockup's style (1.8px strokes, round caps).
+import type { TimeOfDay } from '../model/types';
+
+type P = { size?: number; stroke?: number };
+
+const S = ({ size = 16, stroke = 1.8, children }: P & { children: preact.ComponentChildren }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={stroke} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+export const IconPlan = (p: P) => <S {...p}><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></S>;
+export const IconLists = (p: P) => <S {...p}><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></S>;
+export const IconProgress = (p: P) => <S {...p}><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></S>;
+export const IconSettings = (p: P) => (
+  <S {...p}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </S>
+);
+export const IconLeft = (p: P) => <S {...p} stroke={2}><path d="M15 18l-6-6 6-6" /></S>;
+export const IconRight = (p: P) => <S {...p} stroke={2}><path d="M9 18l6-6-6-6" /></S>;
+export const IconDown = (p: P) => <S {...p} stroke={2}><path d="M6 9l6 6 6-6" /></S>;
+export const IconPlus = (p: P) => <S {...p} stroke={2}><path d="M12 5v14M5 12h14" /></S>;
+export const IconMore = (p: P) => <S {...p} stroke={2.6}><path d="M5 12h.01M12 12h.01M19 12h.01" /></S>;
+export const IconPause = (p: P) => <S {...p} stroke={2.2}><path d="M8 5v14M16 5v14" /></S>;
+export const IconPlay = (p: P) => <svg width={p.size ?? 14} height={p.size ?? 14} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>;
+export const IconCheck = (p: P) => <S {...p} stroke={2.4}><path d="M5 12l4 4 10-10" /></S>;
+export const IconX = (p: P) => <S {...p} stroke={2}><path d="M6 6l12 12M18 6L6 18" /></S>;
+export const IconTrash = (p: P) => <S {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></S>;
+export const IconEdit = (p: P) => <S {...p}><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></S>;
+export const IconTomorrow = (p: P) => <S {...p}><path d="M5 12h12M13 6l6 6-6 6" /></S>;
+export const IconFocus = (p: P) => <S {...p}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></S>;
+export const IconSkip = (p: P) => <S {...p}><path d="M5 5l9 7-9 7V5zM19 5v14" /></S>;
+export const IconClaude = (p: P) => <S {...p}><path d="M4 13l4-9h8l4 9-8 7-8-7z" /><path d="M8 4l4 9 4-9M4 13h16" /></S>;
+export const IconInbox = (p: P) => <S {...p}><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 3h4l1-3h5" /></S>;
+export const IconSmile = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></S>;
+export const IconExternal = (p: P) => <S {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></S>;
+export const IconRefresh = (p: P) => <S {...p}><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" /></S>;
+export const IconMini = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><rect x="12" y="12" width="7" height="6" rx="1.5" /></S>;
+export const IconSteps = (p: P) => <S {...p}><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></S>;
+
+export const IconCloud = ({ ok = true, size = 14 }: { ok?: boolean; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={ok ? '#9A9AA0' : '#F2A7B5'} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z" />
+    {ok ? <path d="M9.5 13l2 2 3.5-3.5" /> : <path d="M12 10v3M12 16h.01" />}
+  </svg>
+);
+
+export function TodIcon({ tod, size = 11 }: { tod: TimeOfDay; size?: number }) {
+  switch (tod) {
+    case 'anytime':
+      return <S size={size} stroke={2.2}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></S>;
+    case 'morning':
+      return <S size={size} stroke={2.2}><path d="M12 3v3M5.6 7.6l2 2M3 14h3M18 14h3M16.4 9.6l2-2M7 18a5 5 0 0 1 10 0M3 21h18" /></S>;
+    case 'afternoon':
+      return <S size={size} stroke={2.2}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></S>;
+    case 'evening':
+      return <S size={size} stroke={2.2}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></S>;
+  }
+}
+
+export const WinMin = () => <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor" /></svg>;
+export const WinMax = () => <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" stroke="currentColor" /></svg>;
+export const WinClose = () => <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg>;
