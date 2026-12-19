@@ -5,35 +5,41 @@ import { addDays, dayKey, duration, isToday, monthName, startOfWeek, weekdayLong
 import { store } from '../model/store';
 import { isoNow, MILESTONES, MOOD_EMOJIS, MOOD_LABELS, nextCompletionGoal, nextMilestone } from '../model/types';
 import { Flame, LivingOrb, MilestoneOrb } from './art';
-import { IconSmile } from './icons';
+import { IconLeft, IconRight, IconSmile } from './icons';
 import { useSubscribe } from './state';
 
 export function JourneyScreen() {
   useSubscribe(store);
   const streak = store.streak;
   const [sel, setSel] = useState(() => (nextMilestone(streak) ?? MILESTONES[MILESTONES.length - 1]).days);
+  const [weekOffset, setWeekOffset] = useState(0);
   const chosen = MILESTONES.find((m) => m.days === sel) ?? MILESTONES[0];
   const unlockedChosen = store.data.unlockedMilestones.includes(chosen.days) || streak >= chosen.days;
   const next = nextMilestone(streak);
-  const prev = [...MILESTONES].reverse().find((m) => m.days <= streak)?.days ?? 0;
-  const streakFrac = next ? (streak - prev) / (next.days - prev) : 1;
   const done = store.data.totalCompleted;
   const goal = nextCompletionGoal(done);
-  const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(new Date()), i));
+  const start = addDays(startOfWeek(new Date()), weekOffset * 7);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const counts = week.map((d) => store.completedOn(d));
+  const most = Math.max(1, ...counts);
   const focusWeek = week.reduce((sum, d) => sum + store.focusMinutes(dayKey(d)), 0);
-  const now = new Date();
+  const weekTitle = weekOffset === 0 ? 'This week' : weekOffset === -1 ? 'Last week' : `Week of ${monthName(start).slice(0, 3)} ${start.getDate()}`;
 
   return (
     <>
       <div class="toolbar">
         <div class="group">
           <h1>Journey</h1>
-          <span class="muted" style={{ fontSize: 12 }}>{monthName(now)} {now.getFullYear()}</span>
+          <span class="muted" style={{ fontSize: 12, minWidth: 96 }}>{weekTitle}</span>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button class="btn icon" aria-label="Previous week" onClick={() => setWeekOffset(weekOffset - 1)}><IconLeft size={14} /></button>
+            <button class="btn icon" aria-label="Next week" disabled={weekOffset >= 0} onClick={() => setWeekOffset(weekOffset + 1)}><IconRight size={14} /></button>
+          </div>
+          {weekOffset !== 0 && <button class="btn" onClick={() => setWeekOffset(0)}>This week</button>}
         </div>
       </div>
-      <div class="scroll" style={{ display: 'flex', flexDirection: 'column' }}>
-        <section aria-label="Milestone orbs" style={{ padding: '16px 14px 18px', borderBottom: '1px solid var(--line-soft)' }}>
-          <div class="cap">Milestones</div>
+      <div class="scroll glow-silver">
+        <section aria-label="Milestone orbs" style={{ padding: '18px 14px 20px' }}>
           <div class="orbrow">
             {MILESTONES.map((m) => {
               const unlocked = store.data.unlockedMilestones.includes(m.days) || streak >= m.days;
@@ -48,40 +54,46 @@ export function JourneyScreen() {
             })}
           </div>
           <div style={{ textAlign: 'center' }}>
-            <div class="serif" style={{ fontSize: 20 }}>{chosen.name}</div>
-            <div style={{ marginTop: 3, fontSize: 11, fontWeight: 500, letterSpacing: '.1em', color: 'var(--text-2)' }}>
-              {unlockedChosen ? `${chosen.days} DAY${chosen.days === 1 ? '' : 'S'} · UNLOCKED` : `REACH A ${chosen.days}-DAY STREAK`}
+            <div class="serif" style={{ fontSize: 22 }}>{chosen.name}</div>
+            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: 'var(--text-3)' }}>
+              {unlockedChosen ? `${chosen.days} day${chosen.days === 1 ? '' : 's'} · unlocked` : `Reach a ${chosen.days}-day streak`}
             </div>
           </div>
         </section>
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-          <section aria-label="Streak and completed tasks" style={{ padding: '16px 14px', borderRight: '1px solid var(--line-soft)' }}>
-            <div class="cap">Streak</div>
-            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center' }}>
-              <Meter big={<Flame height={54} deep />} value={streak} label="DAY STREAK" fraction={streakFrac} color="var(--accent)" caption={next ? `${streak}/${next.days} days` : 'Full Orbit'} />
-              <div style={{ width: 1, height: 130, background: 'var(--line)' }} />
-              <Meter big={<LivingOrb size={50} tone="teal" />} value={done} label="COMPLETED" fraction={done / goal} color="#4FB3AE" caption={`${done}/${goal} tasks`} />
+        <div class="jgrid">
+          <section class="jcard stats" aria-label="Streak and completed tasks">
+            <Meter big={<Flame height={50} deep />} value={streak} label="DAY STREAK" fraction={next ? streak / next.days : 1} color="var(--accent)" caption={next ? `${streak}/${next.days} days` : 'All milestones reached'} />
+            <div class="vline" />
+            <Meter big={<LivingOrb size={47} tone="teal" />} value={done} label="COMPLETED" fraction={done / goal} color="#4FB3AE" caption={`${done}/${goal} task${goal === 1 ? '' : 's'}`} />
+          </section>
+          <section class="jcard" aria-label="Your week">
+            <div class="jhead">
+              <h2>Your week</h2>
+              <span>{counts.reduce((a, b) => a + b, 0)} done · {duration(focusWeek)} focus</span>
+            </div>
+            <div class="bars">
+              {week.map((d, i) => (
+                <div key={dayKey(d)} class={`wbar ${isToday(d) ? "today" : ""}`}>
+                  <small>{counts[i] || ''}</small>
+                  <span style={{ height: Math.max(6, (counts[i] / most) * 70), animationDelay: `${0.2 + i * 0.05}s` }} />
+                  <b>{weekdayShort(d)[0]}</b>
+                </div>
+              ))}
             </div>
           </section>
-          <section aria-label="This week" style={{ padding: '16px 14px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div class="cap">This week</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+          <section class="jcard" aria-label="Moods this week">
+            <div class="jhead"><h2>Mood</h2><span>Best streak {store.data.bestStreak} day{store.data.bestStreak === 1 ? '' : 's'}</span></div>
+            <div class="moods">
               {week.map((d) => {
                 const m = store.mood(dayKey(d));
                 const today = isToday(d);
                 return (
-                  <div key={dayKey(d)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }} title={m ? MOOD_LABELS[m.mood] : undefined}>
-                    <span style={{ width: 36, height: 36, borderRadius: '50%', background: m ? '#1c1c1e' : 'transparent', border: today ? '1.5px solid var(--arc)' : m ? '1px solid var(--line-strong)' : '1px dashed #2c2c2e', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, lineHeight: 1 }}>
-                      {m ? MOOD_EMOJIS[m.mood] : ''}
-                    </span>
-                    <span style={{ fontSize: 11, color: today ? '#fff' : '#b3b0c2' }}>{weekdayShort(d)}</span>
+                  <div key={dayKey(d)} class={`moodday ${today ? 'today' : ''}`} title={m ? MOOD_LABELS[m.mood] : undefined}>
+                    <span>{m ? MOOD_EMOJIS[m.mood] : ''}</span>
+                    <b>{weekdayShort(d)[0]}</b>
                   </div>
                 );
               })}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              <div class="stat"><div class="v">{focusWeek ? duration(focusWeek) : '0 min'}</div><div class="k">Focus time this week</div></div>
-              <div class="stat"><div class="v">{store.data.bestStreak} day{store.data.bestStreak === 1 ? '' : 's'}</div><div class="k">Best streak</div></div>
             </div>
           </section>
         </div>
@@ -92,16 +104,14 @@ export function JourneyScreen() {
 
 function Meter({ big, value, label, fraction, color, caption }: { big: preact.JSX.Element; value: number; label: string; fraction: number; color: string; caption: string }) {
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ height: 70, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 8 }}>
-        {big}
+    <div class="meter">
+      <div class="mtop">
+        <span class="micon">{big}</span>
+        <span class="mval">{value}</span>
       </div>
-      <div class="serif" style={{ fontSize: 34, lineHeight: 1.1, marginTop: 2 }}>{value}</div>
-      <div style={{ marginTop: 5, fontSize: 11, fontWeight: 500, letterSpacing: '.06em' }}>{label}</div>
-      <div style={{ marginTop: 14, width: 96, height: 6, borderRadius: 3, background: '#2a2a2d' }}>
-        <div style={{ width: `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`, height: 6, borderRadius: 3, background: color }} />
-      </div>
-      <div style={{ marginTop: 7, fontSize: 12, fontWeight: 500, letterSpacing: '.08em', color: 'var(--text-2)' }}>{caption}</div>
+      <div class="mlabel">{label}</div>
+      <div class="mtrack"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`, background: color }} /></div>
+      <div class="mcap">{caption}</div>
     </div>
   );
 }

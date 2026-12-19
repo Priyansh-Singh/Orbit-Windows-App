@@ -123,7 +123,7 @@ export class AppStore {
   tasksOn(date: Date): PlanTask[] {
     const key = dayKey(date);
     const wd = weekday(date);
-    return this.data.tasks.filter((t) => occurs(t, key, wd));
+    return this.data.tasks.filter((t) => occurs(t, key, wd)).sort(taskOrder);
   }
 
   tasksIn(date: Date, tod: TimeOfDay): PlanTask[] {

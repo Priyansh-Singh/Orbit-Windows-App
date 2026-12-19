@@ -30,10 +30,10 @@ export function TitleBar() {
   }, []);
   const failed = engine.phase === 'failed';
   return (
-    <header class="titlebar" data-tauri-drag-region>
+    <header class="titlebar" data-tauri-drag-region="deep">
       <OrbitLogo size={16} stroke={2} />
-      <span data-tauri-drag-region>Orbit</span>
-      <span class="drag" data-tauri-drag-region />
+      <span>Orbit</span>
+      <span class="drag" />
       {engine.phase !== 'off' && (
         <button class={`sync ${failed ? 'failed' : ''}`} style={{ border: 'none', background: 'transparent', font: 'inherit', padding: 0 }} title={failed ? engine.message : engine.repoName} onClick={() => ui.set({ screen: 'settings' })}>
           <IconCloud ok={!failed} />

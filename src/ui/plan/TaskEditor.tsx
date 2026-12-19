@@ -1,7 +1,7 @@
 // New task and Edit task.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { EMOJI_CHOICES, guessEmoji, guessMinutes } from '../../model/catalog';
-import { dateFromKey, dayKey, weekday, weekdayShortOf } from '../../model/day';
+import { dateFromKey, dayKey, duration, weekday, weekdayShortOf } from '../../model/day';
 import { store } from '../../model/store';
 import { DEFAULT_START, isoNow, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type PlanTask, type Subtask, type TimeOfDay } from '../../model/types';
 import { PASTEL_NAMES, pastel } from '../art';
@@ -113,7 +113,7 @@ export function TaskEditor({ request }: { request: EditorRequest }) {
         </div>
         <div class="dbody">
           <div class="row" style={{ flexWrap: 'nowrap' }}>
-            <button type="button" class="btn" style={{ width: 44, height: 40, fontSize: 20, padding: 0, background: pastel(color, 0.22), borderColor: pastel(color, 0.45) }} aria-label="Choose emoji" onClick={() => setPicking(!picking)}>{emoji}</button>
+            <button type="button" class="emojiwell" style={{ background: pastel(color) }} aria-label="Choose emoji" onClick={() => setPicking(!picking)}><span>{emoji}</span></button>
             <input ref={titleRef} class="field" style={{ flex: 1, height: 40, fontSize: 15 }} placeholder="What do you want to do?" value={title} onInput={(e) => onTitle((e.target as HTMLInputElement).value)} aria-label="Title" />
           </div>
           {picking && (
@@ -135,8 +135,8 @@ export function TaskEditor({ request }: { request: EditorRequest }) {
             <div class="label">When</div>
             <div class="row">
               {TIMES_OF_DAY.map((t) => (
-                <button type="button" key={t} class={`chip ${tod === t ? 'on' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTimeOfDay(t)}>
-                  <TodIcon tod={t} />{TIME_LABEL[t]}
+                <button type="button" key={t} class={`pill pick tod-${t} ${tod === t ? 'on' : 'dim'}`} aria-pressed={tod === t} onClick={() => setTimeOfDay(t)}>
+                  <TodIcon tod={t} size={12} />{TIME_LABEL[t]}
                 </button>
               ))}
               {tod !== 'anytime' && (
@@ -161,9 +161,9 @@ export function TaskEditor({ request }: { request: EditorRequest }) {
             <div class="label">How long</div>
             <div class="row">
               {DURATIONS.map((m) => (
-                <button type="button" key={m} class={`chip ${minutes === m ? 'on' : ''}`} onClick={() => (setMinutes(m), setMinutesTouched(true))}>{m < 60 ? `${m}m` : `${m / 60}h`}</button>
+                <button type="button" key={m} class={`chip ${minutes === m ? 'on' : ''}`} onClick={() => (setMinutes(m), setMinutesTouched(true))}>{duration(m)}</button>
               ))}
-              {!DURATIONS.includes(minutes) && <span class="chip on" style={{ display: 'inline-flex', alignItems: 'center' }}>{minutes}m</span>}
+              {!DURATIONS.includes(minutes) && <span class="chip on" style={{ display: 'inline-flex', alignItems: 'center' }}>{duration(minutes)}</span>}
             </div>
           </div>
           <div>

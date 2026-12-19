@@ -1,13 +1,13 @@
 // The week: a time grid with an "anytime" row, as in the week view mockup.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { addDays, dayKey, hourLabel, isToday, minuteOfDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
+import { addDays, dateFromKey, dayKey, duration, hourLabel, isToday, minuteOfDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
 import { store } from '../../model/store';
 import { timeOfDayFromMinute, type PlanTask } from '../../model/types';
-import { pastel } from '../art';
+import { EmojiBadge } from '../art';
 import { ui, useSubscribe } from '../state';
-import { matches, openMenu, taskColors } from './common';
+import { matches, openMenu } from './common';
 
-const HOUR = 44;
+const HOUR = 56;
 
 interface Placed {
   task: PlanTask;
@@ -45,23 +45,18 @@ export function layoutDay(tasks: PlanTask[]): Placed[] {
   return out;
 }
 
-/** Task colours over the panel colour, so the time line doesn't show through. */
-function opaque(color: number) {
-  const c = taskColors(color);
-  return { borderColor: c.borderColor, background: `linear-gradient(${c.background}, ${c.background}), var(--panel)` };
-}
-
 function Block({ p, dateKey, top }: { p: Placed; dateKey: string; top: number }) {
   const t = p.task;
   const status = store.statusOf(t, dateKey);
-  const height = Math.max(22, (t.minutes / 60) * HOUR - 2);
+  const height = Math.max(26, (t.minutes / 60) * HOUR - 2);
   const gap = 2;
+  const upNext = store.upNextId(dateFromKey(dateKey)) === t.id;
   return (
-    <button class={`blk ${status ?? ''}`} aria-label={`${t.title}, ${timeString(t.startMinute!)}${status ? `, ${status}` : ''}`}
-      style={{ ...opaque(t.color), top: ((t.startMinute! / 60) * HOUR) - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` }}
+    <button class={`blk ${status ?? ''} ${upNext && !status ? 'now' : ''}`} aria-label={`${t.title}, ${timeString(t.startMinute!)}${status ? `, ${status}` : ''}`}
+      style={{ top: ((t.startMinute! / 60) * HOUR) - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` }}
       onClick={(e) => openMenu(t, dateKey, e)} onContextMenu={(e) => openMenu(t, dateKey, e)}>
-      <span class="t"><span class="dot" style={{ background: pastel(t.color) }} /><span>{t.emoji} {t.title}</span></span>
-      {height >= 38 && <small>{timeString(t.startMinute!)} – {timeString((t.startMinute! + t.minutes) % 1440)}</small>}
+      <span class="t"><EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} /><span class="n">{t.title}</span></span>
+      {height >= 40 && <small>{timeString(t.startMinute!)} · {duration(t.minutes)}</small>}
     </button>
   );
 }
@@ -93,9 +88,9 @@ export function WeekView({ date }: { date: Date }) {
   const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
 
   useEffect(() => {
-    // Open the week near the current time.
+    // Open the week near the current time, on a whole hour so no block is cut in half at the top.
     const el = scroller.current;
-    if (el) el.scrollTop = Math.max(0, ((nowMinute / 60) * HOUR) - top - 140);
+    if (el) el.scrollTop = Math.max(0, (Math.floor(nowMinute / 60) - 2 - firstHour) * HOUR);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayKey(start)]);
 
@@ -109,12 +104,13 @@ export function WeekView({ date }: { date: Date }) {
     <div class="scroll" ref={scroller}>
       <div class="wk">
         <div class="wkgrid wkhead">
-          <div style={{ borderLeft: 'none' }} />
+          <div />
           {days.map((d) => (
             <div key={dayKey(d)} class={isToday(d) ? 'today' : ''}>
               <button onClick={() => ui.set({ planMode: 'day', cursor: d })} aria-label={`Open ${weekdayShort(d)} ${d.getDate()}`}>
                 <span class="dn">{weekdayShort(d)}</span>
                 <span class="num">{d.getDate()}</span>
+                <span class="bar1" />
               </button>
             </div>
           ))}
@@ -130,8 +126,8 @@ export function WeekView({ date }: { date: Date }) {
                   const status = store.statusOf(t, key);
                   return (
                     <button key={t.id} class={`anychip ${status ?? ''}`} onClick={(e) => openMenu(t, key, e)} onContextMenu={(e) => openMenu(t, key, e)}>
-                      <span class="dot" style={{ background: pastel(t.color) }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.emoji} {t.title}</span>
+                      <EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
                     </button>
                   );
                 })}
