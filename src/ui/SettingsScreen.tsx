@@ -1,14 +1,16 @@
 // Settings, in the same boxed panel as every other screen.
 import { useEffect, useState } from 'preact/hooks';
-import { appVersion, isLaunchAtLogin, openUrl, setLaunchAtLogin } from '../bridge';
-import { focus, NOISE_LABEL, type NoiseKind } from '../focus';
+import { appVersion, isLaunchAtLogin, openUrl, setCloseToTray, setLaunchAtLogin } from '../bridge';
+import { focus, NOISE_KINDS, NOISE_LABEL } from '../focus';
 import { store } from '../model/store';
 import type { AppSettings } from '../model/types';
-import { registerQuickAdd } from '../shell';
+import { quickAddShortcut, registerQuickAdd } from '../shell';
 import { engine } from '../sync/engine';
+import { setNoise } from './FocusScreen';
 import { GitHubConnect } from './GitHubConnect';
-import { IconCloud, IconRefresh } from './icons';
-import { useSubscribe } from './state';
+import { IconCloud, IconKey, IconRefresh, IconSpark, IconTrash } from './icons';
+import { Confirm } from './menu';
+import { ui, useSubscribe } from './state';
 
 const SHORTCUTS: [string, string][] = [
   ['CommandOrControl+Alt+Space', 'Ctrl + Alt + Space'],
@@ -34,16 +36,19 @@ function SyncGroup() {
   useSubscribe(engine);
   const [connecting, setConnecting] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
-  if (!engine.isOn) {
+  const failed = engine.phase === 'failed';
+  const done = () => setConnecting(false);
+
+  if (connecting || (!engine.isOn && !engine.lostToken)) {
     return (
       <div class="sgroup">
         <h3>Sync</h3>
-        <div class="srow" style={{ borderRadius: 10, flexDirection: 'column', alignItems: 'stretch', padding: 14 }}>
+        <div class="srow" style={{ flexDirection: 'column', alignItems: 'stretch', padding: 14 }}>
           {connecting ? (
-            <GitHubConnect purpose="setUp" onDone={() => setConnecting(false)} onCancel={() => setConnecting(false)} />
+            <GitHubConnect purpose={engine.target ? 'change' : 'setUp'} onDone={done} onCancel={done} />
           ) : (
             <div class="row" style={{ flexWrap: 'nowrap' }}>
-              <div class="sl" style={{ flex: 1 }}><b>Sync with GitHub</b><small>Off</small></div>
+              <div class="sl" style={{ flex: 1 }}><b>Sync with GitHub</b><small>Keeps this PC and your iPhone in step through a private repository.</small></div>
               <button class="btn primary" onClick={() => setConnecting(true)}>Set up</button>
             </div>
           )}
@@ -51,7 +56,6 @@ function SyncGroup() {
       </div>
     );
   }
-  const failed = engine.phase === 'failed';
   return (
     <div class="sgroup">
       <h3>Sync</h3>
@@ -61,23 +65,18 @@ function SyncGroup() {
           <b>{engine.repoName}</b>
           <small style={failed ? { color: '#f2c9d0' } : undefined}>{engine.statusText}</small>
         </div>
-        <button class="btn" disabled={engine.phase === 'syncing'} onClick={() => engine.sync()}><IconRefresh size={13} />Sync now</button>
+        {engine.isOn && <button class="btn" disabled={engine.phase === 'syncing'} onClick={() => engine.sync()}><IconRefresh size={13} />Sync now</button>}
       </div>
       <div class="srow">
-        <div class="sl"><b>Open the repository</b></div>
-        <button class="btn" onClick={() => void openUrl(`https://github.com/${engine.repoName}`)}>Open</button>
+        <div class="sl"><b>Repository and token</b>{failed && <small>If the token expired, make a new one and paste it here.</small>}</div>
+        <button class={`btn ${failed ? 'primary' : ''}`} onClick={() => setConnecting(true)}><IconKey size={13} />Change</button>
+        <button class="btn" onClick={() => void openUrl(`https://github.com/${engine.repoName}`)}>Open on GitHub</button>
       </div>
       <div class="srow">
-        <div class="sl"><b>Stop syncing</b>{confirmOff && <small>Your data stays on this PC and in GitHub.</small>}</div>
-        {confirmOff ? (
-          <span class="row">
-            <button class="btn" onClick={() => setConfirmOff(false)}>Cancel</button>
-            <button class="btn danger" onClick={() => (setConfirmOff(false), void engine.disconnect())}>Stop syncing</button>
-          </span>
-        ) : (
-          <button class="btn danger" onClick={() => setConfirmOff(true)}>Disconnect</button>
-        )}
+        <div class="sl"><b>Turn off sync</b><small>Your data stays on this PC and in GitHub.</small></div>
+        <button class="btn danger" onClick={() => setConfirmOff(true)}>Turn off</button>
       </div>
+      {confirmOff && <Confirm title="Turn off sync?" text={`Your data stays on this PC and in ${engine.repoName}.`} action="Turn off sync" onClose={() => setConfirmOff(false)} onConfirm={() => void engine.disconnect()} />}
     </div>
   );
 }
@@ -89,7 +88,8 @@ export function SettingsScreen() {
   const [name, setName] = useState(store.data.userName);
   const [version, setVersion] = useState('');
   const [startup, setStartup] = useState(s.launchAtLogin);
-  const [shortcutFailed, setShortcutFailed] = useState(false);
+  const [shortcutFailed, setShortcutFailed] = useState(quickAddShortcut.taken);
+  const [resetting, setResetting] = useState(false);
   useEffect(() => {
     void appVersion().then(setVersion);
     void isLaunchAtLogin().then(setStartup).catch(() => {});
@@ -120,7 +120,7 @@ export function SettingsScreen() {
               <>
                 <Row title="Remind me">
                   <select class="field" value={String(s.leadMinutes)} aria-label="Remind me" onChange={(e) => set({ leadMinutes: Number((e.target as HTMLSelectElement).value) })}>
-                    {[0, 5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m === 0 ? 'When it starts' : `${m} min before`}</option>)}
+                    {[0, 5, 10, 15, 30, 60].map((m) => <option key={m} value={m}>{m === 0 ? 'At start time' : `${m} min before`}</option>)}
                   </select>
                 </Row>
                 <Row title="Style">
@@ -131,12 +131,12 @@ export function SettingsScreen() {
                 </Row>
               </>
             )}
-            <Row title="Evening check-in"><Toggle on={s.eveningCheckIn} label="Evening check-in" onChange={(v) => set({ eveningCheckIn: v })} /></Row>
+            <Row title="Evening check-in" sub="Asks how your day was at 9 PM."><Toggle on={s.eveningCheckIn} label="Evening check-in" onChange={(v) => set({ eveningCheckIn: v })} /></Row>
           </div>
 
           <div class="sgroup">
             <h3>Plan</h3>
-            <Row title="Gentle streaks"><Toggle on={s.gentleStreaks} label="Gentle streaks" onChange={(v) => set({ gentleStreaks: v })} /></Row>
+            <Row title="Gentle streaks" sub="One missed day won't break your streak. Life happens."><Toggle on={s.gentleStreaks} label="Gentle streaks" onChange={(v) => set({ gentleStreaks: v })} /></Row>
             <Row title="Show finished tasks"><Toggle on={s.showCompleted} label="Show finished tasks" onChange={(v) => set({ showCompleted: v })} /></Row>
           </div>
 
@@ -144,8 +144,8 @@ export function SettingsScreen() {
             <h3>Focus</h3>
             <Row title="Background noise">
               <div class="seg">
-                {(['off', 'brown', 'pink', 'white'] as NoiseKind[]).map((k) => (
-                  <button key={k} class={s.noise === k ? 'on' : ''} onClick={() => (set({ noise: k }), focus.setNoise(k))}>{NOISE_LABEL[k]}</button>
+                {NOISE_KINDS.map((k) => (
+                  <button key={k} class={s.noise === k ? 'on' : ''} onClick={() => setNoise(k)}>{NOISE_LABEL[k]}</button>
                 ))}
               </div>
             </Row>
@@ -160,7 +160,7 @@ export function SettingsScreen() {
                 void setLaunchAtLogin(v).catch(() => setStartup(!v));
               }} />
             </Row>
-            <Row title="Keep running in the tray when closed"><Toggle on={s.closeToTray} label="Keep running in the tray when closed" onChange={(v) => set({ closeToTray: v })} /></Row>
+            <Row title="Keep running in the tray when closed"><Toggle on={s.closeToTray} label="Keep running in the tray when closed" onChange={(v) => (set({ closeToTray: v }), void setCloseToTray(v))} /></Row>
             <Row title="Quick add" sub={shortcutFailed ? 'Another app is using that shortcut' : undefined}>
               <select class="field" value={s.quickAddShortcut} aria-label="Quick add shortcut" onChange={async (e) => {
                 const v = (e.target as HTMLSelectElement).value;
@@ -173,11 +173,28 @@ export function SettingsScreen() {
           </div>
 
           <div class="sgroup">
+            <h3>Start over</h3>
+            <Row title="Replay the intro" sub="Pick routines and lists again. What you have stays."><button class="btn" onClick={() => ui.set({ intro: true, screen: 'plan' })}><IconSpark size={13} />Replay</button></Row>
+            <Row title="Reset everything" sub="Erases all tasks, lists and streaks on this PC."><button class="btn danger" onClick={() => setResetting(true)}><IconTrash size={13} />Reset</button></Row>
+          </div>
+
+          <div class="sgroup">
             <h3>About</h3>
             <Row title="Orbit for Windows" sub={version ? `Version ${version}` : undefined} />
           </div>
         </div>
       </div>
+      {resetting && (
+        <Confirm title="Reset everything?" action="Erase all tasks, lists and streaks" onClose={() => setResetting(false)}
+          text={engine.target ? `This can't be undone. Sync turns off first, so the copy in ${engine.repoName} stays.` : "This can't be undone."}
+          onConfirm={async () => {
+            focus.reset();
+            focus.detach();
+            await engine.disconnect();
+            await store.resetEverything();
+            ui.set({ screen: 'plan', planMode: 'day', cursor: new Date(), listId: null });
+          }} />
+      )}
     </>
   );
 }

@@ -3,6 +3,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -58,22 +60,53 @@ public static class Desk {
     foreach (var k in keys) { keybd_event(k, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(30); }
     for (int i = keys.Length - 1; i >= 0; i--) { keybd_event(keys[i], 0, 2, UIntPtr.Zero); System.Threading.Thread.Sleep(30); }
   }
+  [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+  public static void Type(string text) {
+    foreach (char c in text) {
+      var i = new INPUT[2];
+      i[0].type = 1; i[0].ki.scan = c; i[0].ki.flags = 4;
+      i[1].type = 1; i[1].ki.scan = c; i[1].ki.flags = 6;
+      SendInput(2, i, Marshal.SizeOf(typeof(INPUT))); System.Threading.Thread.Sleep(15);
+    }
+  }
   public static void Show(long h, int c) { ShowWindow(new IntPtr(h), c); SetForegroundWindow(new IntPtr(h)); }
   public static void Move(long h, int x, int y, int w, int t) { SetWindowPos(new IntPtr(h), IntPtr.Zero, x, y, w, t, 0x4); }
 }
 '@
+
+# What a screen reader sees in a window: every named thing on the page, with where it is.
+function Get-Things([long]$handle) {
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$handle)
+  $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all) {
+    try {
+      $c = $e.Current
+      if ($c.Name) {
+        $r = $c.BoundingRectangle
+        $seen = -not ($c.IsOffscreen -or $r.IsEmpty)
+        [pscustomobject]@{ name = $c.Name; type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''; on = $c.IsEnabled; seen = $seen
+          x = if ($seen) { [int]($r.X + $r.Width / 2) } else { 0 }; y = if ($seen) { [int]($r.Y + $r.Height / 2) } else { 0 } }
+      }
+    } catch [System.Windows.Automation.ElementNotAvailableException] { }
+  }
+}
 
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $c = $line | ConvertFrom-Json
     $out = @{ ok = $true }
     switch ($c.cmd) {
+      'pids' { $out.pids = @(Get-Process -Name $c.name -ErrorAction SilentlyContinue | Sort-Object StartTime | ForEach-Object { $_.Id }) }
       'windows' { $out.windows = @([Desk]::Windows([uint32]$c.pid)) }
       'screen' {
         $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
         $out.x = $a.X; $out.y = $a.Y; $out.w = $a.Width; $out.h = $a.Height
       }
       'click' { [Desk]::Click([int]$c.x, [int]$c.y) }
+      'things' { $out.things = @(Get-Things ([long]$c.handle)) }
+      'type' { [Desk]::Type($c.text) }
       'keys' { [Desk]::Keys([byte[]]$c.keys) }
       'show' { [Desk]::Show([long]$c.handle, [int]$c.how) }
       'move' { [Desk]::Move([long]$c.handle, [int]$c.x, [int]$c.y, [int]$c.w, [int]$c.h) }
@@ -82,7 +115,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-        $bmp.Save($c.path, [System.Drawing.Imaging.ImageFormat]::Png)
+        $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $quality = New-Object System.Drawing.Imaging.EncoderParameters 1
+        $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]70)
+        $bmp.Save($c.path, $jpeg, $quality)
         $g.Dispose(); $bmp.Dispose()
       }
       default { throw "unknown command $($c.cmd)" }
@@ -90,6 +126,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
   } catch {
     $out = @{ ok = $false; error = "$_" }
   }
-  [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress -Depth 5))
+  # Plain ASCII, so emoji survive the console's code page.
+  $json = [regex]::Replace(($out | ConvertTo-Json -Compress -Depth 5), '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+  [Console]::Out.WriteLine($json)
   [Console]::Out.Flush()
 }

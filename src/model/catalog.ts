@@ -94,6 +94,8 @@ export const LIST_TEMPLATES: ListTemplate[] = [
   { id: 'newyear', name: 'New Year', emoji: '✨' },
 ];
 
+export const SUGGESTED_LISTS = ['groceries', 'home', 'cleaning', 'braindump'];
+
 const SUGGESTIONS: Record<string, [string, string][]> = {
   groceries: [['Milk', '🥛'], ['Eggs', '🥚'], ['Bread', '🍞'], ['Bananas', '🍌'], ['Coffee', '☕'], ['Rice', '🍚'], ['Veggies', '🥦'], ['Cheese', '🧀'], ['Pasta', '🍝'], ['Yogurt', '🥣'], ['Apples', '🍎'], ['Snacks', '🍪'], ['Toilet paper', '🧻'], ['Chicken', '🍗']],
   cleaning: [['Vacuum', '🧹'], ['Wipe counters', '🧽'], ['Take out trash', '🗑️'], ['Clean bathroom', '🚽'], ['Change bedsheets', '🛏️'], ['Do the dishes', '🍽️'], ['Mop floors', '🪣'], ['Dust shelves', '🪶'], ['Clean the fridge', '🧊']],

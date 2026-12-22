@@ -67,6 +67,11 @@ export class SyncEngine {
     return !!this.storage;
   }
 
+  /** Sync was set up here, but Windows no longer has the token. */
+  get lostToken() {
+    return !this.storage && !!this.target;
+  }
+
   get statusText(): string {
     switch (this.phase) {
       case 'off':
@@ -167,6 +172,28 @@ export class SyncEngine {
     await new Promise<void>((resolve) => this.sync(resolve));
   }
 
+  /** Swaps in a new token for the repository Orbit already syncs with (the old one expired, say) and carries on. */
+  async changeToken(token: string): Promise<void> {
+    if (!this.target) return;
+    await setToken(token.trim());
+    this.storage = new GitHubStorage(this.target, token);
+    if (!this.savedState) {
+      try {
+        const raw = await readFile(STATE_FILE);
+        this.savedState = raw ? decodeState(JSON.parse(raw)) : undefined;
+      } catch {
+        this.savedState = undefined;
+      }
+    }
+    this.pausedUntil = undefined;
+    this.remoteSignature = undefined;
+    this.phase = 'idle';
+    this.message = '';
+    this.startTimer();
+    this.changed();
+    await new Promise<void>((resolve) => this.sync(resolve));
+  }
+
   /** Stops syncing. Data stays on this PC and in the repository. */
   async disconnect() {
     clearInterval(this.timer);
@@ -201,11 +228,12 @@ export class SyncEngine {
     this.pending = setTimeout(() => this.sync(), delay);
   }
 
-  /** Sends anything not yet synced right away (when Orbit is about to quit). */
-  flush() {
-    if (!this.storage || !this.store) return;
-    if (this.pausedUntil && this.pausedUntil > Date.now()) return;
-    if (this.pending || this.store.changeCount !== this.syncedChangeCount) this.sync();
+  /** Sends anything not yet synced right away (when Orbit is about to quit). Resolves when it has been sent. */
+  flush(): Promise<void> {
+    if (!this.storage || !this.store) return Promise.resolve();
+    if (this.pausedUntil && this.pausedUntil > Date.now()) return Promise.resolve();
+    if (!this.running && !this.pending && this.store.changeCount === this.syncedChangeCount) return Promise.resolve();
+    return new Promise((resolve) => this.sync(resolve));
   }
 
   private startTimer() {

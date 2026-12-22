@@ -6,7 +6,18 @@ import type { PlanTask } from './model/types';
 export type FocusPhase = 'idle' | 'running' | 'paused' | 'finished';
 export type NoiseKind = 'off' | 'brown' | 'pink' | 'white';
 
+export const NOISE_KINDS: NoiseKind[] = ['off', 'brown', 'pink', 'white'];
 export const NOISE_LABEL: Record<NoiseKind, string> = { off: 'Off', brown: 'Brown', pink: 'Pink', white: 'White' };
+export const NOISE_SUBTITLE: Record<NoiseKind, string> = { off: 'Silence', brown: 'Deep, like a waterfall', pink: 'Soft, like steady rain', white: 'Bright, like a fan' };
+
+/** The number and word in the middle of the dial (centerValue and centerLabel in FocusView.swift). */
+export function dialText(phase: FocusPhase, minutes: number, remaining: number): [string, string] {
+  if (phase === 'idle') return [String(minutes), 'MINS'];
+  if (phase === 'finished') return ['0', 'DONE'];
+  const left = Math.ceil(remaining);
+  const value = String(left >= 60 ? Math.ceil(left / 60) : left);
+  return [value, phase === 'paused' ? 'PAUSED' : left >= 60 ? 'MINS LEFT' : 'SECONDS'];
+}
 
 export interface FocusState {
   phase: FocusPhase;
@@ -35,6 +46,8 @@ export class FocusTimer {
   finishCount = 0;
   /** Called with the whole minutes focused when a session ends. */
   onFocused?: (minutes: number) => void;
+  /** Called when a session runs to its end. */
+  onFinished?: () => void;
   private ticker: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<Listener>();
   readonly noise = new NoisePlayer();
@@ -205,6 +218,7 @@ export class FocusTimer {
       this.onFocused?.(this.sessionMinutes);
       void notify('Focus session done ✨', this.label ? `Nice work on ${this.label}. Take a breath.` : 'Nice work. Take a breath and stretch.');
       this.changed();
+      this.onFinished?.();
       return;
     }
     const second = Math.ceil(this.remaining());

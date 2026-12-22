@@ -1,11 +1,14 @@
 // Reminders before timed tasks (NotificationManager.reschedule in the iPhone app), and the evening check-in.
 // Orbit keeps running in the tray, so it checks the clock itself and shows its own toast or a Windows notification.
-import { notify, openWindow, readFile, writeFile } from './bridge';
+import { notify, readFile, writeFile } from './bridge';
 import { addDays, dayKey, duration, minuteOfDay, timeString, weekday } from './model/day';
 import { occurs, taskOrder, type AppStore } from './model/store';
+import { showPopup } from './shell';
 
 const FIRED_FILE = 'reminders-fired.json';
 const CHECK_IN_MINUTE = 21 * 60;
+
+const startsIn = (start: number) => Math.max(0, Math.round((start - Date.now()) / 60_000));
 
 export class Reminders {
   private fired = new Set<string>();
@@ -56,15 +59,25 @@ export class Reminders {
           // Fire when the time comes, but not for reminders more than 10 minutes late (Orbit was closed).
           if (nowMs < fire || nowMs > fire + 10 * 60_000 || this.fired.has(id)) continue;
           this.remember(id);
-          const when = lead > 0 ? `in ${lead} minutes` : 'now';
-          const body = lead > 0 ? `Starts in ${lead} mins` : "Starting now. You've got this.";
+          const start = fire + lead * 60_000;
+          const title = `${task.emoji} ${task.title}`;
+          const body = startsIn(start) > 0 ? `Starts in ${startsIn(start)} mins` : "Starting now. You've got this.";
           if (d.settings.reminderStyle === 'toast') {
-            void openWindow('toast', {
-              kind: 'reminder', task: task.id, day: key, emoji: task.emoji, title: `${task.title} ${when}`,
-              meta: `${timeString(task.startMinute ?? 0)} · ${duration(task.minutes)}${task.subtasks.length ? ` · ${task.subtasks.length} tiny steps` : ''}`,
+            showPopup({
+              title, body,
+              params: () => {
+                // It may have waited behind another reminder: skip it if it's been dealt with, and say the time that's left now.
+                const t = this.store.task(task.id);
+                if (!t || this.store.statusOf(t, key)) return undefined;
+                const left = startsIn(start);
+                return {
+                  kind: 'reminder', task: t.id, day: key, emoji: t.emoji, title: `${t.title} ${left > 0 ? `in ${left} minute${left === 1 ? '' : 's'}` : 'now'}`,
+                  meta: `${timeString(t.startMinute ?? 0)} · ${duration(t.minutes)}${t.subtasks.length ? ` · ${t.subtasks.length} tiny step${t.subtasks.length === 1 ? '' : 's'}` : ''}`,
+                };
+              },
             });
           } else {
-            void notify(`${task.emoji} ${task.title}`, body);
+            void notify(title, body);
           }
         }
       }
@@ -76,7 +89,7 @@ export class Reminders {
       const minute = minuteOfDay(now);
       if (minute >= CHECK_IN_MINUTE && minute < CHECK_IN_MINUTE + 90 && !d.moods[key] && !this.fired.has(id)) {
         this.remember(id);
-        void openWindow('toast', { kind: 'mood', day: key });
+        showPopup({ title: 'How was today?', body: 'Take a moment to check in with yourself.', params: () => (d.moods[key] ? undefined : { kind: 'mood', day: key }) });
       }
     }
   }

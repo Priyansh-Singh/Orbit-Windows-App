@@ -2,15 +2,34 @@
 //! this file gives it files in %APPDATA%, the GitHub token in Windows Credential Manager,
 //! the tray icon, the small always-on-top windows and start-up with Windows.
 
-use std::{fs, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
+};
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 
 const TRAY_ID: &str = "orbit";
+
+/// What the native side remembers while Orbit runs.
+struct Shell {
+    /// Settings › Keep running in the tray when closed. The page sends it over when it starts and when it changes.
+    close_to_tray: AtomicBool,
+    quitting: AtomicBool,
+    /// Held while a small window is being made, so two quick clicks can't make the same one twice.
+    opening: Mutex<()>,
+    /// When the tray panel last closed itself because something else was clicked.
+    tray_closed: Mutex<Option<Instant>>,
+}
 
 /// The only files the app may touch, all in its own data folder.
 const DATA_FILES: &[&str] = &[
@@ -178,6 +197,33 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+#[tauri::command]
+fn set_close_to_tray(shell: tauri::State<Shell>, on: bool) {
+    shell.close_to_tray.store(on, Ordering::Relaxed);
+}
+
+/// Opens Windows voice typing (Windows + H), which types what you say into the focused text box.
+#[tauri::command]
+fn start_voice_typing() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_H, VK_LWIN};
+        let key = |vk: u16, flags: u32| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+        };
+        let keys = [key(VK_LWIN, 0), key(VK_H, 0), key(VK_H, KEYEVENTF_KEYUP), key(VK_LWIN, KEYEVENTF_KEYUP)];
+        let sent = unsafe { SendInput(keys.len() as u32, keys.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+        if sent as usize == keys.len() {
+            Ok(())
+        } else {
+            Err("Windows didn't open voice typing. Press Windows + H to start it yourself.".into())
+        }
+    }
+    #[cfg(not(windows))]
+    Err("Voice typing needs Windows".into())
+}
+
 // MARK: Windows
 
 fn show_main_window(app: &AppHandle) {
@@ -185,6 +231,7 @@ fn show_main_window(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        let _ = app.emit("orbit:awake", true);
     }
 }
 
@@ -229,10 +276,17 @@ fn place(window: &WebviewWindow, kind: &str, near: Option<PhysicalPosition<f64>>
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
+/// Shows one of the small windows, making it the first time.
+///
+/// Never call this on the main thread. Making a window there, from a plain command or from a tray or menu event,
+/// blocks WebView2 for good on Windows: every button in every Orbit window stops working, title bar included.
+/// Commands that get here are `#[tauri::command(async)]`; events go through `open_small_window_soon`.
 fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<PhysicalPosition<f64>>) -> Result<(), String> {
     let Some((w, h)) = small_size(kind) else {
         return Err(format!("Orbit has no {kind} window"));
     };
+    let shell = app.state::<Shell>();
+    let _one_at_a_time = shell.opening.lock().unwrap_or_else(|e| e.into_inner());
     let hash = if query.is_empty() { format!("#/{kind}") } else { format!("#/{kind}?{query}") };
     let steals_focus = kind != "toast";
     if let Some(window) = app.get_webview_window(kind) {
@@ -247,7 +301,7 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
         }
         return Ok(());
     }
-    let window = WebviewWindowBuilder::new(app, kind, WebviewUrl::App(format!("index.html{hash}").into()))
+    let mut builder = WebviewWindowBuilder::new(app, kind, WebviewUrl::App(format!("index.html{hash}").into()))
         .title(match kind {
             "mini" => "Orbit focus",
             "quick" => "Orbit quick add",
@@ -262,9 +316,14 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(steals_focus)
-        .visible(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+        // A reminder must never take the keyboard away from what you're typing in.
+        .focusable(steals_focus)
+        .visible(false);
+    // WebView2 only opens windows that share the main window's browser arguments (tauri.conf.json).
+    if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.as_deref()) {
+        builder = builder.additional_browser_args(args);
+    }
+    let window = builder.build().map_err(|e| e.to_string())?;
     place(&window, kind, near);
     window.show().map_err(|e| e.to_string())?;
     if steals_focus {
@@ -273,19 +332,64 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
     Ok(())
 }
 
-#[tauri::command]
+/// `async` runs it off the main thread; see `open_small_window`.
+#[tauri::command(async)]
 fn open_window(app: AppHandle, kind: String, query: String) -> Result<(), String> {
     open_small_window(&app, &kind, &query, None)
 }
 
-/// Asks the page to save and quit; quits anyway if it doesn't answer.
+/// For tray and menu events, which arrive on the main thread.
+fn open_small_window_soon(app: &AppHandle, kind: &'static str, near: Option<PhysicalPosition<f64>>) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if let Err(e) = open_small_window(&app, kind, "", near) {
+            eprintln!("couldn't open the {kind} window: {e}");
+        }
+    });
+}
+
+/// Hides every window, then asks the page to save, sync and quit; quits anyway if it doesn't answer.
 fn quit_gracefully(app: &AppHandle) {
+    if app.state::<Shell>().quitting.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    for window in app.webview_windows().values() {
+        let _ = window.hide();
+    }
     let _ = app.emit("orbit:command", serde_json::json!({ "type": "quit" }));
     let handle = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(3));
+        std::thread::sleep(Duration::from_secs(6));
         handle.exit(0);
     });
+}
+
+/// Closing is handled here rather than in the page, so the close button, Alt + F4 and the taskbar all do the
+/// same thing, even if the page is busy.
+fn on_window_event(window: &Window, event: &WindowEvent) {
+    let app = window.app_handle();
+    let shell = app.state::<Shell>();
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            if window.label() != "main" {
+                let _ = window.hide();
+            } else if shell.close_to_tray.load(Ordering::Relaxed) {
+                let _ = window.hide();
+                let _ = app.emit("orbit:awake", false);
+            } else {
+                quit_gracefully(app);
+            }
+        }
+        // Quick add and the tray panel go away when you click somewhere else.
+        WindowEvent::Focused(false) if window.label() == "tray" || window.label() == "quick" => {
+            if window.label() == "tray" && window.is_visible().unwrap_or(false) {
+                *shell.tray_closed.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+            }
+            let _ = window.hide();
+        }
+        _ => {}
+    }
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -300,25 +404,23 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main_window(app),
-            "quick" => {
-                let _ = open_small_window(app, "quick", "", None);
-            }
-            "focus" => {
-                let _ = open_small_window(app, "mini", "", None);
-            }
+            "quick" => open_small_window_soon(app, "quick", None),
+            "focus" => open_small_window_soon(app, "mini", None),
             "quit" => quit_gracefully(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| match event {
             TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } => {
                 let app = tray.app_handle();
-                let visible = app.get_webview_window("tray").and_then(|w| w.is_visible().ok()).unwrap_or(false);
-                if visible {
-                    if let Some(w) = app.get_webview_window("tray") {
+                // Pressing the icon takes the focus from an open panel, which closes it. Letting go of the button
+                // must not open it again.
+                let just_closed = app.state::<Shell>().tray_closed.lock().unwrap_or_else(|e| e.into_inner()).take().is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+                match app.get_webview_window("tray") {
+                    Some(w) if w.is_visible().unwrap_or(false) => {
                         let _ = w.hide();
                     }
-                } else {
-                    let _ = open_small_window(app, "tray", "", Some(position));
+                    _ if just_closed => {}
+                    _ => open_small_window_soon(app, "tray", Some(position)),
                 }
             }
             TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => show_main_window(tray.app_handle()),
@@ -339,6 +441,13 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_opener::init())
+        .manage(Shell {
+            close_to_tray: AtomicBool::new(true),
+            quitting: AtomicBool::new(false),
+            opening: Mutex::new(()),
+            tray_closed: Mutex::new(None),
+        })
+        .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
             read_data_file,
             write_data_file,
@@ -350,6 +459,8 @@ pub fn run() {
             open_link,
             set_tray_tooltip,
             quit_app,
+            set_close_to_tray,
+            start_voice_typing,
             show_main,
             open_window,
         ])

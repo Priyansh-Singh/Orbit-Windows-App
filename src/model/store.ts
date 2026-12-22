@@ -429,7 +429,7 @@ export class AppStore {
 
   // MARK: Onboarding & settings
 
-  completeOnboarding(name: string, routine: CatalogItem[], listTemplateIds: string[]) {
+  completeOnboarding(name: string, routine: CatalogItem[], listTemplateIds: string[], notifications?: boolean) {
     const today = dayKey(new Date());
     this.mutate((d) => {
       d.userName = name.trim();
@@ -444,10 +444,27 @@ export class AppStore {
         if (!listTemplateIds.includes(t.id) || d.lists.some((l) => l.templateId === t.id)) continue;
         d.lists.push({ id: newId(), name: t.name, emoji: t.emoji, templateId: t.id, isDefault: false, items: [] });
       }
+      if (notifications !== undefined) d.settings = { ...d.settings, notifications };
       d.onboarded = true;
     });
     this.registerActivity(new Date());
     void this.saveNow();
+  }
+
+  /** Hides a tip card for good on this PC. */
+  dismissTip(id: string) {
+    if (this.data.dismissedTips.includes(id)) return;
+    this.mutate((d) => d.dismissedTips.push(id));
+  }
+
+  /** Erases every task, list and streak on this PC. Turn sync off first, or this would be synced too. */
+  async resetEverything() {
+    const settings = { ...this.data.settings };
+    this.data = { ...emptyData(), settings };
+    this.pendingTrophy = null;
+    this.changeCount++;
+    this.notify();
+    await this.saveNow();
   }
 
   setName(name: string) {

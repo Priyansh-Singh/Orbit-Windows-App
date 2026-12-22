@@ -19,8 +19,10 @@ export type Command =
   | { type: 'task.focus'; id: string; key: string }
   | { type: 'quick.add'; text: string; target: 'plan' | 'list' }
   | { type: 'mood.set'; mood: number; key: string }
-  | { type: 'show'; screen?: 'plan' | 'lists' | 'progress' | 'settings' }
+  | { type: 'show'; screen?: 'plan' | 'lists' | 'focus' | 'progress' | 'settings' }
   | { type: 'quickAdd' }
+  /** A reminder or check-in pop-up went away, so the next one can show. */
+  | { type: 'toast.closed' }
   | { type: 'quit' };
 
 export interface Mirror {
@@ -32,6 +34,8 @@ export const EV_STATE = 'orbit:state';
 export const EV_FOCUS = 'orbit:focus';
 export const EV_HELLO = 'orbit:hello';
 export const EV_COMMAND = 'orbit:command';
+/** From lib.rs: true when the main window is shown, false when it goes to the tray. */
+export const EV_AWAKE = 'orbit:awake';
 
 /** The child window's copy of what the main window has. */
 class Remote {

@@ -5,7 +5,7 @@ import { store } from '../../model/store';
 import { timeOfDayFromMinute, type PlanTask } from '../../model/types';
 import { EmojiBadge } from '../art';
 import { ui, useSubscribe } from '../state';
-import { matches, openMenu } from './common';
+import { matches, openDetail, openMenu } from './common';
 
 const HOUR = 56;
 
@@ -48,13 +48,14 @@ export function layoutDay(tasks: PlanTask[]): Placed[] {
 function Block({ p, dateKey, top }: { p: Placed; dateKey: string; top: number }) {
   const t = p.task;
   const status = store.statusOf(t, dateKey);
-  const height = Math.max(26, (t.minutes / 60) * HOUR - 2);
+  // A task that runs past midnight stops at the bottom of its day.
+  const height = Math.max(26, (Math.min(t.minutes, 1440 - t.startMinute!) / 60) * HOUR - 2);
   const gap = 2;
   const upNext = store.upNextId(dateFromKey(dateKey)) === t.id;
   return (
     <button class={`blk ${status ?? ''} ${upNext && !status ? 'now' : ''}`} aria-label={`${t.title}, ${timeString(t.startMinute!)}${status ? `, ${status}` : ''}`}
       style={{ top: ((t.startMinute! / 60) * HOUR) - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` }}
-      onClick={(e) => openMenu(t, dateKey, e)} onContextMenu={(e) => openMenu(t, dateKey, e)}>
+      onClick={() => openDetail(t, dateKey)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, dateKey, e)}>
       <span class="t"><EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} /><span class="n">{t.title}</span></span>
       {height >= 40 && <small>{timeString(t.startMinute!)} · {duration(t.minutes)}</small>}
     </button>
@@ -125,7 +126,7 @@ export function WeekView({ date }: { date: Date }) {
                 {any.map((t) => {
                   const status = store.statusOf(t, key);
                   return (
-                    <button key={t.id} class={`anychip ${status ?? ''}`} onClick={(e) => openMenu(t, key, e)} onContextMenu={(e) => openMenu(t, key, e)}>
+                    <button key={t.id} class={`anychip ${status ?? ''}`} onClick={() => openDetail(t, key)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, key, e)}>
                       <EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
                     </button>
