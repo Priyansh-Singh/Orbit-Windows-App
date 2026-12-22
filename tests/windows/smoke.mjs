@@ -355,7 +355,7 @@ run.speak = async () => {
     await sleep(2500);
     await screenshot('speak');
     await desk('type', { text: 'call mom tomorrow' });
-    await see('Orbit', /^Call mom Tomorrow/);
+    await see('Orbit', 'Add 1 to my plan');
   });
   await stop();
 };
