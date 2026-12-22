@@ -35,7 +35,7 @@ describe('routines', () => {
     expect(line({})).toBe('3 tasks · Next: Wake up');
     expect(line({}, c.id)).toBe('3 tasks · Next: Breakfast');
     expect(line({ [a.id]: 'done' })).toBe('1 of 3 done · Next: Shower');
-    expect(line({ [a.id]: 'skipped' })).toBe('0 of 3 done · 1 skipped · Next: Shower');
+    expect(line({ [a.id]: 'skipped' })).toBe('0 of 3 done · Next: Shower');
     expect(line({ [a.id]: 'done', [b.id]: 'done', [c.id]: 'done' })).toBe('All 3 done');
     expect(line({ [a.id]: 'done', [b.id]: 'skipped', [c.id]: 'done' })).toBe('2 done · 1 skipped');
   });

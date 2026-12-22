@@ -53,8 +53,8 @@ export function routineState(tasks: PlanTask[], status: (t: PlanTask) => TaskSta
 /** "2 of 7 done · Next: Shower" */
 export function routineLine(s: RoutineState): string {
   if (s.finished) return s.skipped ? `${s.done} done · ${s.skipped} skipped` : `All ${s.total} done`;
-  const count = s.done || s.skipped ? `${s.done} of ${s.total} done${s.skipped ? ` · ${s.skipped} skipped` : ''}` : `${s.total} tasks`;
-  return `${count} · Next: ${s.next?.title ?? ''}`;
+  // Short enough that a phone still shows what's next.
+  return `${s.done || s.skipped ? `${s.done} of ${s.total} done` : `${s.total} tasks`} · Next: ${s.next?.title ?? ''}`;
 }
 
 /** Which routines are open is remembered as a short list of words, like "morning,week". */

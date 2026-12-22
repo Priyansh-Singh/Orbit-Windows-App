@@ -44,7 +44,6 @@ jobs:
         timeout-minutes: 12
         env:
           ORBIT_SMOKE: "1"
-          ORBIT_SMOKE_SHOTS: log
         run: node tests/windows/smoke.mjs
 
       - uses: actions/upload-artifact@v4
