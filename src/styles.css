@@ -551,6 +551,10 @@ select.field option { background: var(--raised); }
 .srow .sl { flex: 1; min-width: 0; }
 .srow .sl b { display: block; font-weight: 500; font-size: 14px; }
 .srow .sl small { display: block; color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.breakdown { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.scard .breakdown { margin-top: 8px; }
+.breakdown .btn.link { height: 32px; font-weight: 600; gap: 7px; }
+.twinkle { animation: br 1.1s ease-in-out infinite; }
 .hintline { font-size: 12px; line-height: 1.45; color: var(--text-3); }
 .error { color: #f2c9d0; font-size: 12.5px; line-height: 1.45; }
 

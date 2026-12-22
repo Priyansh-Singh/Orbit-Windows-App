@@ -400,6 +400,17 @@ const run = {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });
     await ready();
+    await check('Google is asked about a Gemini key, and a made-up one is refused', async () => {
+      await click('Orbit', 'Settings');
+      await click('Orbit', 'Set up Gemini');
+      await sleep(300);
+      await desk('type', { text: 'made-up-key' });
+      await click('Orbit', 'Turn on Gemini');
+      // Nothing else gets past the web view's rules on which servers Orbit may talk to.
+      await see('Orbit', /^Google didn't accept the key|^Gemini is busy/, 40_000);
+      await screenshot('gemini-setup');
+      await click('Orbit', 'Cancel');
+    });
     await check('Close quits Orbit', async () => {
       await click('Orbit', 'Close');
       await until('Orbit is still running', () => app.gone, 12_000);

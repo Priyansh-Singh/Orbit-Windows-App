@@ -13,6 +13,8 @@ export interface ParsedTask {
   priority: Priority;
   dayOffset: number;
   include: boolean;
+  /** Tiny steps, when Gemini suggested some. */
+  steps?: string[];
 }
 
 export type PlannerMode = 'organize' | 'prioritize' | 'planDay';
