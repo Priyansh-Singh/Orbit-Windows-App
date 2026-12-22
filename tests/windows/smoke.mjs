@@ -36,7 +36,16 @@ async function desk(cmd, args = {}) {
   return out;
 }
 let shot = 0;
-const screenshot = (name) => desk('shot', { path: join(SHOTS, `${String(++shot).padStart(2, '0')}-${name}.png`) }).catch((e) => console.log('  (no screenshot)', e.message));
+async function screenshot(name) {
+  const path = join(SHOTS, `${String(++shot).padStart(2, '0')}-${name}.jpg`);
+  try {
+    await desk('shot', { path });
+    // With ORBIT_SMOKE_SHOTS=log the picture also goes in the log, for when the artifact can't be downloaded.
+    if (process.env.ORBIT_SMOKE_SHOTS === 'log') console.log(`SHOT ${name} ${readFileSync(path).toString('base64')}`);
+  } catch (e) {
+    console.log('  (no screenshot)', e.message);
+  }
+}
 
 // MARK: The app, over the DevTools protocol
 
@@ -95,7 +104,9 @@ async function page(kind, ms = 20_000) {
     }
     await sleep(250);
   }
-  throw new Error(`the ${kind} window has no page`);
+  const found = await targets().then((l) => l.map((x) => `${x.type} ${x.url}`).join(', ') || 'none', (e) => `${e.message} ${e.cause?.message ?? ''}`);
+  const windows = (await desk('windows', { pid: app.pid })).windows.map((w) => `${w.title}${w.visible ? '' : ' (hidden)'}`).join(', ');
+  throw new Error(`the ${kind} window has no page. Pages: ${found}. Windows: ${windows || 'none'}. ${app.gone ? 'Orbit has quit.' : 'Orbit is running.'}`);
 }
 
 async function until(what, f, ms = 8000) {

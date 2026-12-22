@@ -1,0 +1,32 @@
+name: Scratch check of the released app
+on:
+  push:
+    branches: [claude/scratch-windows-check]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the released app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download build-4 -R "$GITHUB_REPOSITORY" -p Orbit-Setup.exe -D dl
+          ./dl/Orbit-Setup.exe //S
+          sleep 15
+          ls "$LOCALAPPDATA/Orbit"
+          powershell -Command "Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' | Select-Object name,pv | Format-Table | Out-String"
+      - name: Smoke
+        env:
+          ORBIT_SMOKE: "1"
+          ORBIT_SMOKE_SHOTS: log
+        run: node tests/windows/smoke.mjs "$LOCALAPPDATA/Orbit/orbit.exe"

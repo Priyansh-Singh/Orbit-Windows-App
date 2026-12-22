@@ -82,7 +82,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-        $bmp.Save($c.path, [System.Drawing.Imaging.ImageFormat]::Png)
+        $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $quality = New-Object System.Drawing.Imaging.EncoderParameters 1
+        $quality.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]70)
+        $bmp.Save($c.path, $jpeg, $quality)
         $g.Dispose(); $bmp.Dispose()
       }
       default { throw "unknown command $($c.cmd)" }
