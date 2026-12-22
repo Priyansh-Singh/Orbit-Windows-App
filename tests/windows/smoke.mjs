@@ -107,16 +107,19 @@ async function click(title, name, { last = false } = {}) {
 async function clickTray(right = false) {
   const inside = async (cls) => {
     const { handle } = await desk('find', { class: cls });
-    return handle ? (await desk('things', { handle })).things : [];
+    return handle ? (await desk('things', { handle, anywhere: true })).things : [];
   };
-  const icon = (list) => list.find((t) => t.seen && /^Orbit( ·|$)/.test(t.name) && /Button|ListItem|Custom/.test(t.type) && !/running window/.test(t.name));
+  // Its name is the tooltip: "Orbit", or "Orbit · 1 of 2 done today". The taskbar button says "Orbit - 1 running window".
+  const icon = (list) => list.find((t) => t.seen && /^Orbit\b/.test(t.name) && !/running window|pinned/i.test(t.name));
   const corner = 'TopLevelWindowForOverflowXamlIsland';
   let t = icon(await inside(corner));
   if (!t) {
     const more = (await inside('Shell_TrayWnd')).find((x) => x.seen && /hidden icons/i.test(x.name));
     if (!more) throw new Error(`no hidden icons button: ${JSON.stringify((await inside('Shell_TrayWnd')).map((x) => x.name))}`);
     await desk('click', { x: more.x, y: more.y });
-    t = await until('Orbit has no tray icon', async () => icon(await inside(corner)));
+    t = await until('Orbit has no tray icon', async () => icon(await inside(corner))).catch(async (e) => {
+      throw new Error(`${e.message}. The corner has: ${JSON.stringify((await inside(corner)).map((x) => [x.name, x.type, x.seen]))}`);
+    });
   }
   await desk('click', { x: t.x, y: t.y, right });
 }

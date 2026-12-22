@@ -58,6 +58,7 @@ public static class Desk {
     mouse_event(right ? 8u : 2u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
     mouse_event(right ? 16u : 4u, 0, 0, 0, UIntPtr.Zero);
   }
+  public static void Wheel(int x, int y, int clicks) { SetCursorPos(x, y); System.Threading.Thread.Sleep(80); mouse_event(0x800, 0, 0, unchecked((uint)(clicks * 120)), UIntPtr.Zero); }
   public static void Keys(byte[] keys) {
     foreach (var k in keys) { keybd_event(k, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(30); }
     for (int i = keys.Length - 1; i >= 0; i--) { keybd_event(keys[i], 0, 2, UIntPtr.Zero); System.Threading.Thread.Sleep(30); }
@@ -79,7 +80,7 @@ public static class Desk {
 '@
 
 # What a screen reader sees in a window: every named thing on the page, with where it is.
-function Get-Things([long]$handle) {
+function Get-Things([long]$handle, [bool]$anywhere) {
   $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$handle)
   $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
   foreach ($e in $all) {
@@ -87,7 +88,8 @@ function Get-Things([long]$handle) {
       $c = $e.Current
       if ($c.Name) {
         $r = $c.BoundingRectangle
-        $seen = -not ($c.IsOffscreen -or $r.IsEmpty)
+        # The taskbar calls its own icons off-screen even when they're showing, so go by where they are there.
+        $seen = -not ($r.IsEmpty -or ($c.IsOffscreen -and -not $anywhere))
         [pscustomobject]@{ name = $c.Name; type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''; on = $c.IsEnabled; seen = $seen
           x = if ($seen) { [int]($r.X + $r.Width / 2) } else { 0 }; y = if ($seen) { [int]($r.Y + $r.Height / 2) } else { 0 } }
       }
@@ -107,8 +109,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $out.x = $a.X; $out.y = $a.Y; $out.w = $a.Width; $out.h = $a.Height
       }
       'click' { [Desk]::Click([int]$c.x, [int]$c.y, [bool]$c.right) }
+      'wheel' { [Desk]::Wheel([int]$c.x, [int]$c.y, [int]$c.clicks) }
       'find' { $out.handle = [Desk]::Find($c.class) }
-      'things' { $out.things = @(Get-Things ([long]$c.handle)) }
+      'things' { $out.things = @(Get-Things ([long]$c.handle) ([bool]$c.anywhere)) }
       'type' { [Desk]::Type($c.text) }
       'keys' { [Desk]::Keys([byte[]]$c.keys) }
       'show' { [Desk]::Show([long]$c.handle, [int]$c.how) }
