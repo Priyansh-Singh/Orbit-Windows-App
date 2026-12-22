@@ -206,7 +206,7 @@ const run = {
     await check('Start with Windows can be turned on and off', async () => {
       await click('Orbit', 'Settings'); const w = await win('Orbit'); await desk('wheel', { x: w.x + 600, y: w.y + 450, clicks: -30 }); await sleep(900);
       await screenshot('settings-end');
-      const reg = () => spawnSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'], { encoding: 'utf8' }).stdout;
+      const reg = () => ['HKCU', 'HKLM'].map((h) => spawnSync('reg', ['query', h + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'], { encoding: 'utf8' })).map((r) => r.stdout + r.stderr).join('');
       await click('Orbit', 'Start with Windows', { last: true }); await sleep(1000); console.log(reg().trim());
       if (!/--hidden/.test(reg())) throw new Error('not in the registry');
       await click('Orbit', 'Start with Windows', { last: true }); await sleep(1000); if (/--hidden/.test(reg())) throw new Error('still in the registry');
