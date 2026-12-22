@@ -6,6 +6,7 @@ import { pastel } from '../art';
 import { TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { matches } from './common';
+import { grab } from './drag';
 
 export function MonthView({ date }: { date: Date }) {
   useSubscribe(store);
@@ -28,14 +29,14 @@ export function MonthView({ date }: { date: Date }) {
           const hidden = rest.length - shown.length;
           const settled = routines.every((r) => routineState(r.tasks, (t) => store.statusOf(t, key)).finished);
           return (
-            <button key={key} class={`mocell ${out ? 'out' : ''} ${isToday(d) ? 'today' : ''}`} onClick={() => ui.set({ planMode: 'day', cursor: d })}
+            <button key={key} class={`mocell ${out ? 'out' : ''} ${isToday(d) ? 'today' : ''}`} data-dropday={key} onClick={() => ui.set({ planMode: 'day', cursor: d })}
               aria-label={`${d.toDateString()}, ${tasks.length} tasks`}>
               <span class="n">
                 <b style={{ fontWeight: 400 }}>{d.getDate()}</b>
                 {p.total > 0 && p.done + p.skipped === p.total && <span style={{ fontFamily: 'var(--sans)', fontSize: 10.5, color: 'var(--ok)' }}>All done</span>}
               </span>
               {shown.map((t) => (
-                <span key={t.id} class={`mt ${store.statusOf(t, key) === 'done' ? 'done' : ''}`}>
+                <span key={t.id} class={`mt ${store.statusOf(t, key) === 'done' ? 'done' : ''}`} onPointerDown={(e) => (e.stopPropagation(), grab(e, t, key))}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: pastel(t.color), flex: 'none' }} />
                   {t.emoji} {t.title}
                 </span>

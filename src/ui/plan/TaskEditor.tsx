@@ -13,6 +13,7 @@ import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '.
 import { Menu, under, type At } from '../menu';
 import { Calendar, DURATIONS, SheetHead, SheetRow, StepsField } from '../sheet';
 import { ui, useAutoFocus, useEscape } from '../state';
+import { TagsField } from '../tags';
 import { DeleteMenu } from './TaskDetail';
 
 const WEEK = [2, 3, 4, 5, 6, 7, 1];
@@ -139,6 +140,12 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
                     )}
                     <button type="button" role="switch" aria-checked={draft.startMinute !== undefined} class={`toggle ${draft.startMinute !== undefined ? 'on' : ''}`} aria-label="Start at an exact time" onClick={() => setTime(draft.startMinute === undefined ? DEFAULT_START[draft.timeOfDay] : undefined)} />
                   </div>
+                  {draft.startMinute !== undefined && (
+                    <div class="fine">
+                      <span>Start the focus timer by itself</span>
+                      <button type="button" role="switch" aria-checked={draft.autoStart} class={`toggle ${draft.autoStart ? 'on' : ''}`} aria-label="Start the focus timer by itself" onClick={() => set({ autoStart: !draft.autoStart })} />
+                    </div>
+                  )}
                 </SheetRow>
               </>
             )}
@@ -185,6 +192,7 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
               onAdd={(steps) => (setTouched(true), setDraft((d) => ({ ...d, steps: [...d.steps, ...steps] })))}
               onUndo={(ids) => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => !ids.has(s.id)) }))} />
           </div>
+          <div class="scard pad"><TagsField tags={draft.tags} onTags={(tags) => set({ tags })} /></div>
           <textarea class="scard notesfield" rows={3} placeholder="Anything to remember?" value={draft.notes} aria-label="Notes" onInput={(e) => set({ notes: (e.target as HTMLTextAreaElement).value })} />
           {!isNew && <button type="button" class="scard deletebtn" onClick={(e) => setMenu({ kind: 'delete', at: { ...under(e), x: e.clientX || under(e).x } })}>Delete task</button>}
         </div>

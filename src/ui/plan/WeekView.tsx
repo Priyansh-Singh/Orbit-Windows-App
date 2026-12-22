@@ -9,8 +9,7 @@ import { EmojiBadge } from '../art';
 import { IconCheck, IconDown, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { matches, openDetail, openMenu } from './common';
-
-const HOUR = 56;
+import { grab, WEEK_HOUR as HOUR } from './drag';
 
 interface Placed {
   task: PlanTask;
@@ -58,7 +57,7 @@ function Block({ p, dateKey, top }: { p: Placed; dateKey: string; top: number })
   return (
     <button class={`blk ${status ?? ''} ${upNext && !status ? 'now' : ''}`} aria-label={`${t.title}, ${timeString(t.startMinute!)}${status ? `, ${status}` : ''}`}
       style={{ top: ((t.startMinute! / 60) * HOUR) - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` }}
-      onClick={() => openDetail(t, dateKey)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, dateKey, e)}>
+      onPointerDown={(e) => grab(e, t, dateKey)} onClick={() => openDetail(t, dateKey)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, dateKey, e)}>
       <span class="t"><EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} /><span class="n">{t.title}</span></span>
       {height >= 40 && <small>{timeString(t.startMinute!)} · {duration(t.minutes)}</small>}
     </button>
@@ -133,7 +132,7 @@ export function WeekView({ date }: { date: Date }) {
         <div class="wkgrid wkhead">
           <div />
           {days.map((d) => (
-            <div key={dayKey(d)} class={isToday(d) ? 'today' : ''}>
+            <div key={dayKey(d)} class={isToday(d) ? 'today' : ''} data-dropday={dayKey(d)}>
               <button onClick={() => ui.set({ planMode: 'day', cursor: d })} aria-label={`Open ${weekdayShort(d)} ${d.getDate()}`}>
                 <span class="dn">{weekdayShort(d)}</span>
                 <span class="num">{d.getDate()}</span>
@@ -157,11 +156,11 @@ export function WeekView({ date }: { date: Date }) {
             const key = dayKey(d);
             const any = perDay[i].filter((t) => t.startMinute === undefined);
             return (
-              <div key={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
+              <div key={key} data-any={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
                 {any.map((t) => {
                   const status = store.statusOf(t, key);
                   return (
-                    <button key={t.id} class={`anychip ${status ?? ''}`} onClick={() => openDetail(t, key)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, key, e)}>
+                    <button key={t.id} class={`anychip ${status ?? ''}`} onPointerDown={(e) => grab(e, t, key)} onClick={() => openDetail(t, key)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, key, e)}>
                       <EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
                     </button>
@@ -181,7 +180,7 @@ export function WeekView({ date }: { date: Date }) {
             const key = dayKey(d);
             const today = isToday(d);
             return (
-              <div key={key} class={`wkcol ${today ? 'today' : ''}`} style={{ backgroundSize: `100% ${HOUR}px` }}
+              <div key={key} class={`wkcol ${today ? 'today' : ''}`} data-col={key} data-top={top} style={{ backgroundSize: `100% ${HOUR}px` }}
                 onDblClick={(e) => newAt(d, e)}>
                 {layoutDay(perDay[i]).map((p) => <Block key={p.task.id} p={p} dateKey={key} top={top} />)}
                 {today && nowMinute >= firstHour * 60 && nowMinute <= lastHour * 60 && (

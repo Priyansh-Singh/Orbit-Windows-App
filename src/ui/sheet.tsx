@@ -3,9 +3,10 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useState } from 'preact/hooks';
 import { startVoiceTyping } from '../bridge';
-import { addDays, dateFromKey, dayKey, firstWeekday, fullTitle, isToday, monthName, startOfWeek, weekdayShortOf } from '../model/day';
+import { addDays, dateFromKey, dayKey, duration, firstWeekday, fullTitle, isToday, monthName, startOfWeek, weekdayShortOf } from '../model/day';
 import { newId, type Subtask } from '../model/types';
-import { IconCheck, IconLeft, IconPlus, IconRight, IconX } from './icons';
+import { IconCheck, IconClock, IconLeft, IconPlus, IconRight, IconX } from './icons';
+import { Menu, under, type At } from './menu';
 
 export const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 
@@ -77,6 +78,29 @@ export function Calendar({ value, onPick }: { value: string; onPick: (day: strin
   );
 }
 
+export const STEP_MINUTES = [1, 2, 3, 5, 10, 15, 20, 30];
+
+/** How long a step gets on the timer. */
+function StepTime({ step, onMinutes }: { step: Subtask; onMinutes: (m: number | undefined) => void }) {
+  const [at, setAt] = useState<At | null>(null);
+  const pick = (m?: number) => () => (setAt(null), onMinutes(m));
+  return (
+    <>
+      <button type="button" class={`steptime ${step.minutes ? 'on' : ''}`} aria-haspopup="menu" title="How long this step takes" aria-label={step.minutes ? `${step.minutes} minutes for ${step.title}` : `Time ${step.title}`} onClick={(e) => setAt(under(e, 'right'))}>
+        <IconClock size={12} />{step.minutes ? duration(step.minutes) : ''}
+      </button>
+      {at && (
+        <Menu at={at} onClose={() => setAt(null)} head="How long does this step take?">
+          <button type="button" role="menuitemradio" aria-checked={!step.minutes} onClick={pick()}>No timer</button>
+          {STEP_MINUTES.map((m) => <button type="button" key={m} role="menuitemradio" aria-checked={step.minutes === m} onClick={pick(m)}>{m} min{step.minutes === m && <IconCheck size={13} />}</button>)}
+        </Menu>
+      )}
+    </>
+  );
+}
+
+export const withMinutes = (s: Subtask, minutes?: number): Subtask => (minutes ? { ...s, minutes } : { id: s.id, title: s.title });
+
 /** The steps of a task while it's being written: each can be changed or removed, and one more can be typed. */
 export function StepsField({ steps, draft, onSteps, onDraft }: { steps: Subtask[]; draft: string; onSteps: (steps: Subtask[]) => void; onDraft: (text: string) => void }) {
   const add = () => {
@@ -91,6 +115,7 @@ export function StepsField({ steps, draft, onSteps, onDraft }: { steps: Subtask[
         <div key={s.id} class="stepedit">
           <i />
           <input value={s.title} aria-label={`Step ${i + 1}`} onInput={(e) => onSteps(steps.map((x) => (x.id === s.id ? { ...x, title: (e.target as HTMLInputElement).value } : x)))} />
+          <StepTime step={s} onMinutes={(m) => onSteps(steps.map((x) => (x.id === s.id ? withMinutes(x, m) : x)))} />
           <button type="button" class="iconbtn" aria-label={`Remove ${s.title}`} title="Remove" onClick={() => onSteps(steps.filter((x) => x.id !== s.id))}><IconX size={12} /></button>
         </div>
       ))}

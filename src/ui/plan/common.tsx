@@ -21,7 +21,8 @@ export function openDetail(task: PlanTask, key: string) {
 export function matches(task: PlanTask, search: string): boolean {
   const q = search.trim().toLowerCase();
   if (!q) return true;
-  return task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q) || task.subtasks.some((s) => s.title.toLowerCase().includes(q));
+  if (q.startsWith('#')) return !!task.tags?.some((t) => t.toLowerCase().startsWith(q.slice(1)));
+  return !!task.tags?.some((t) => t.toLowerCase().includes(q)) || task.title.toLowerCase().includes(q) || task.notes.toLowerCase().includes(q) || task.subtasks.some((s) => s.title.toLowerCase().includes(q));
 }
 
 export const todayKey = () => dayKey(new Date());

@@ -10,6 +10,7 @@ export type Command =
   | { type: 'focus.stop' }
   | { type: 'focus.reset' }
   | { type: 'focus.addMinute' }
+  | { type: 'focus.nextStep' }
   | { type: 'focus.minutes'; minutes: number }
   | { type: 'focus.finishTask' }
   | { type: 'focus.noise'; noise: NoiseKind }

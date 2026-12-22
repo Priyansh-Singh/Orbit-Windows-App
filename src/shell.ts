@@ -80,6 +80,23 @@ export function focusOn(task: PlanTask, key: string) {
   focus.attach(task, key);
 }
 
+/** A task that starts its own timer: called when it's due, with the minutes that are left of it. */
+export function autoStart(task: PlanTask, key: string, minutes: number): boolean {
+  if (focus.phase === 'running' || focus.phase === 'paused') return false;
+  focus.detach();
+  focus.attach(task, key);
+  focus.setMinutes(minutes);
+  focus.start();
+  void open('mini');
+  return true;
+}
+
+/** Runs a task's timed steps, the ones that aren't ticked yet. */
+export function startSteps(task: PlanTask, key: string) {
+  if (focus.phase === 'running' || focus.phase === 'paused') focus.stop();
+  focus.startSteps(task, key, task.subtasks.filter((s) => !store.isSubtaskDone(s.id, task, key)));
+}
+
 /** Finishes the task the focus timer is attached to and counts the minutes. */
 export function finishFocusTask() {
   const s = focus.state();
@@ -156,6 +173,8 @@ function run(cmd: Command) {
       return focus.detach();
     case 'focus.addMinute':
       return focus.addMinute();
+    case 'focus.nextStep':
+      return focus.nextStep();
     case 'focus.minutes':
       return focus.setMinutes(cmd.minutes);
     case 'focus.finishTask':
@@ -224,6 +243,10 @@ export async function startMain() {
   void gemini.load();
   focus.onFocused = (minutes) => store.addFocus(minutes);
   focus.onFinished = () => ui.celebrate();
+  focus.onStepDone = (stepId, taskId, key) => {
+    const task = store.task(taskId);
+    if (task && !store.isSubtaskDone(stepId, task, key)) store.toggleSubtask(stepId, task, key);
+  };
   focus.setNoise(store.settings.noise);
   focus.setAlarm(store.settings.focusAlarm);
   void setCloseToTray(store.settings.closeToTray);

@@ -37,6 +37,8 @@ export type TaskStatus = 'done' | 'skipped';
 export interface Subtask {
   id: string;
   title: string;
+  /** How long this step gets on the timer. Left out until it's set. */
+  minutes?: number;
 }
 
 export interface PlanTask {
@@ -57,6 +59,12 @@ export interface PlanTask {
   subtasks: Subtask[];
   /** ISO 8601 with milliseconds. */
   createdAt: string;
+  /** Optional extras. Left out until they're used, so tasks from an older Orbit don't look changed. */
+  tags?: string[];
+  /** Where a task without a start time sits among the others, on the same scale as minutes after midnight (arrange.ts). */
+  order?: number;
+  /** The focus timer starts by itself when the task is due. */
+  autoStart?: boolean;
 }
 
 export interface TodoItem {
@@ -71,6 +79,7 @@ export interface TodoItem {
   minutes?: number;
   notes?: string;
   subtasks?: Subtask[];
+  tags?: string[];
 }
 
 export interface TodoList {
@@ -105,6 +114,8 @@ export interface AppSettings {
   groupRoutines: boolean;
   /** The routines left open, like "morning,week" (routines.ts). */
   openRoutines: string;
+  /** The day on which "Not now" was pressed on the leftovers card (leftovers.ts). */
+  leftoversLater: string;
   // Windows only
   reminderStyle: ReminderStyle;
   eveningCheckIn: boolean;
@@ -124,6 +135,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showCompleted: true,
   groupRoutines: true,
   openRoutines: '',
+  leftoversLater: '',
   reminderStyle: 'toast',
   eveningCheckIn: true,
   closeToTray: true,
@@ -266,7 +278,24 @@ function subtask(v: unknown): Subtask | undefined {
   if (!o) return undefined;
   const id = uuid(o.id);
   const title = str(o.title);
-  return id && title !== undefined ? { id, title } : undefined;
+  if (!id || title === undefined) return undefined;
+  const minutes = int(o.minutes);
+  return minutes !== undefined && minutes > 0 ? { id, title, minutes } : { id, title };
+}
+
+const encodeStep = (s: Subtask) => (s.minutes ? { id: s.id, title: s.title, minutes: Math.trunc(s.minutes) } : { id: s.id, title: s.title });
+
+/** Tags as they're kept: trimmed, without "#", each one once. */
+export function cleanTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    const tag = raw.trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    out.push(tag);
+  }
+  return out;
 }
 
 export function decodeTask(v: unknown, today: string): PlanTask | undefined {
@@ -293,6 +322,11 @@ export function decodeTask(v: unknown, today: string): PlanTask | undefined {
     if (date !== undefined) task.date = date;
     const endDate = opt(o, 'endDate', str);
     if (endDate !== undefined) task.endDate = endDate;
+    const tags = opt(o, 'tags', arr(str));
+    if (tags?.length) task.tags = tags;
+    const order = opt(o, 'order', (n) => (isInt(n) ? n : undefined));
+    if (order !== undefined) task.order = order;
+    if (opt(o, 'autoStart', bool)) task.autoStart = true;
     return task;
   } catch {
     return undefined;
@@ -311,12 +345,15 @@ export function encodeTask(t: PlanTask): Record<string, unknown> {
     startDate: t.startDate,
     excludedDates: [...t.excludedDates],
     notes: t.notes,
-    subtasks: t.subtasks.map((s) => ({ id: s.id, title: s.title })),
+    subtasks: t.subtasks.map(encodeStep),
     createdAt: t.createdAt,
   };
   if (t.startMinute !== undefined) out.startMinute = Math.trunc(t.startMinute);
   if (t.date !== undefined) out.date = t.date;
   if (t.endDate !== undefined) out.endDate = t.endDate;
+  if (t.tags?.length) out.tags = [...t.tags];
+  if (t.order !== undefined) out.order = t.order;
+  if (t.autoStart) out.autoStart = true;
   return out;
 }
 
@@ -340,6 +377,8 @@ export function decodeItem(v: unknown): TodoItem | undefined {
     if (notes !== undefined) item.notes = notes;
     const subtasks = opt(o, 'subtasks', arr(subtask));
     if (subtasks !== undefined) item.subtasks = subtasks;
+    const tags = opt(o, 'tags', arr(str));
+    if (tags?.length) item.tags = tags;
     return item;
   } catch {
     return undefined;
@@ -358,7 +397,8 @@ export function encodeItem(i: TodoItem): Record<string, unknown> {
   if (i.doneAt !== undefined) out.doneAt = i.doneAt;
   if (i.minutes !== undefined) out.minutes = Math.trunc(i.minutes);
   if (i.notes !== undefined) out.notes = i.notes;
-  if (i.subtasks !== undefined) out.subtasks = i.subtasks.map((s) => ({ id: s.id, title: s.title }));
+  if (i.subtasks !== undefined) out.subtasks = i.subtasks.map(encodeStep);
+  if (i.tags?.length) out.tags = [...i.tags];
   return out;
 }
 

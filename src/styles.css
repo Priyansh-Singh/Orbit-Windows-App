@@ -607,3 +607,50 @@ html:not([data-window="main"]) body { padding: 0; }
 /* In the tray nobody can see the animations. */
 [data-asleep] *, [data-asleep] *::before, [data-asleep] *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .confetti { display: none; } }
+
+/* Dragging tasks (drag.ts) */
+.task[data-task], .blk, .anychip { touch-action: pan-y; }
+.dragging, .dragging * { cursor: grabbing !important; }
+.dragghost { position: fixed; z-index: 90; margin: 0; pointer-events: none; opacity: .96; box-shadow: 0 16px 40px rgba(0,0,0,.55); border-color: var(--hint) !important; rotate: .6deg; }
+.dragghost.blk { right: auto; }
+.lifted { opacity: .35; }
+.dropline { position: fixed; z-index: 89; height: 3px; margin-top: -1px; border-radius: 2px; background: var(--hint); pointer-events: none; }
+.dropline::after { content: attr(data-at); position: absolute; left: 0; bottom: 5px; padding: 2px 8px; border-radius: 9px; background: var(--chip-selected); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dropline[data-at='']::after { display: none; }
+.dropon { background: var(--chip-selected) !important; box-shadow: inset 0 0 0 1.5px var(--hint); }
+
+/* Left from earlier (Leftovers.tsx) */
+.leftcard { max-width: 844px; margin: 12px 18px 0; padding: 11px 12px 11px 16px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--button-border); border-radius: 18px; background: color-mix(in srgb, var(--button) 45%, var(--panel)); }
+.leftcard .rstack .badge { box-shadow: 0 0 0 2px #1d1a28; }
+.leftcard .tt, .leftrow .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.leftcard .tt { margin-left: 4px; }
+.leftcard b, .leftrow b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.leftcard small, .leftrow small { font-size: 12px; color: var(--text-2); }
+.lefthead { padding: 18px 18px 6px 22px; }
+.lefthead h2.serif { text-align: left; font-size: 24px; font-weight: 400; }
+.lefthead + .sbody { padding: 4px 20px 20px; }
+.leftrows { max-height: 46vh; overflow-y: auto; }
+.leftrow { display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 14px; }
+.leftrow + .leftrow { border-top: 1px solid rgba(255,255,255,.07); }
+.leftrow small { color: var(--text-3); }
+.leftacts { display: flex; gap: 6px; flex: none; }
+
+/* Tags and timed steps */
+.tag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: none; border-radius: 12px; font-size: 12px; font-weight: 500; background: hsl(var(--hue) 32% 24%); color: hsl(var(--hue) 75% 86%); white-space: nowrap; }
+.tag button { display: grid; place-items: center; width: 16px; height: 16px; margin-right: -5px; padding: 0; border: none; border-radius: 8px; background: transparent; color: inherit; opacity: .75; }
+.tag button:hover { opacity: 1; background: rgba(255,255,255,.14); }
+.tag.idea { background: transparent; box-shadow: inset 0 0 0 1px hsl(var(--hue) 30% 38%); }
+.tag.idea:hover { background: hsl(var(--hue) 32% 20%); }
+.tagsfield { display: flex; flex-direction: column; gap: 10px; }
+.tagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.tagrow input { flex: 1; min-width: 130px; height: 26px; border: none; background: transparent; outline: none; font-size: 13.5px; }
+.tagrow input::placeholder { color: #7f7f86; }
+.tagline { flex-wrap: wrap; }
+.steptime { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: none; border-radius: 13px; background: transparent; color: var(--text-3); font-size: 12px; flex: none; }
+.steptime:hover, .steptime.on { background: var(--menu-pill); color: var(--text-2); }
+.stepline span { flex: 1; }
+.stepline .check { flex: none; }
+.stepline small { font-size: 12px; color: var(--text-3); }
+.act.runsteps { margin-top: 4px; background: var(--menu-pill); }
+.fstep { font-size: 14px; color: var(--text-2); }
+.fstep b { color: #fff; font-weight: 600; }

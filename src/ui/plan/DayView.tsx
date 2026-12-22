@@ -11,6 +11,8 @@ import { Check, EmojiBadge } from '../art';
 import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { finish, matches, openDetail, openMenu } from './common';
+import { grab, nudge } from './drag';
+import { LeftoversCard } from './Leftovers';
 
 export const TOD_PLACEHOLDER: Record<TimeOfDay, string> = {
   anytime: 'Anytime today works',
@@ -29,6 +31,7 @@ function meta(task: PlanTask, key: string, focusing: boolean): string {
     const done = task.subtasks.filter((s) => store.isSubtaskDone(s.id, task, key)).length;
     parts.push(`${done}/${task.subtasks.length} steps`);
   }
+  if (task.tags?.length) parts.push(task.tags.map((t) => `#${t}`).join(' '));
   return parts.join(' · ');
 }
 
@@ -52,7 +55,12 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   };
   return (
     <>
-      <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`}
+      <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`} data-task={task.id} onPointerDown={(e) => grab(e, task, dateKey)}
+        onKeyDown={(e) => {
+          if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+          e.preventDefault();
+          nudge(task, dateKey, e.currentTarget, e.key === 'ArrowUp' ? -1 : 1);
+        }}
         onClick={() => openDetail(task, dateKey)} onContextMenu={(e) => openMenu(task, dateKey, e)}>
         <EmojiBadge emoji={task.emoji} color={task.color} muted={!!status} />
         <button class="tt" aria-label={`Open ${task.title}`}>
@@ -118,7 +126,7 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
   const routine = store.settings.groupRoutines && !ui.search.trim() ? splitRoutine(all).routine : [];
   const rest = visible.filter((t) => !routine.includes(t));
   return (
-    <section class="section" aria-label={TIME_LABEL[tod]}>
+    <section class="section" aria-label={TIME_LABEL[tod]} data-tod={tod} data-day={key}>
       <button class={`pill tod-${tod} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <TodIcon tod={tod} size={12} />
         {TIME_LABEL[tod].toUpperCase()}{all.length ? ` (${all.length})` : ''}
@@ -148,7 +156,7 @@ function WeekStrip({ date }: { date: Date }) {
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => {
         const on = sameDay(d, date);
         return (
-          <button key={dayKey(d)} class={`sday ${on ? 'on' : ''} ${isToday(d) ? 'today' : ''}`} aria-pressed={on} aria-label={d.toDateString()} onClick={() => go(d)}>
+          <button key={dayKey(d)} class={`sday ${on ? 'on' : ''} ${isToday(d) ? 'today' : ''}`} aria-pressed={on} data-dropday={dayKey(d)} aria-label={d.toDateString()} onClick={() => go(d)}>
             <span class="dn">{weekdayShort(d)}</span>
             <span class="num">{d.getDate()}</span>
             <span class="bar1" />
@@ -198,6 +206,7 @@ export function DayView({ date }: { date: Date }) {
   return (
     <div class="scroll">
       <WeekStrip date={date} />
+      {isToday(date) && !ui.search.trim() && <LeftoversCard />}
       {isToday(date) && !ui.search.trim() && <Tips />}
       {p.total > 0 && (
         <div class="progressrow">

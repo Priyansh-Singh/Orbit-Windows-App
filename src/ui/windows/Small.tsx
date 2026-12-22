@@ -9,7 +9,7 @@ import { store } from '../../model/store';
 import { MOOD_EMOJIS, MOOD_LABELS, TIME_LABEL } from '../../model/types';
 import { remote } from '../../remote';
 import { Check, Dial, EmojiBadge, FocusRing, focusFace, LivingOrb, OrbitLogo, StreakBadges } from '../art';
-import { SessionButtons } from '../FocusScreen';
+import { SessionButtons, StepLine } from '../FocusScreen';
 import { IconCheck, IconPause, IconPlay, IconPlus, IconUp, IconVoice, IconX } from '../icons';
 import { useSpeak } from '../sheet';
 import { useSubscribe } from '../state';
@@ -54,7 +54,7 @@ export function MiniFocus() {
           <span class="serif">{label}</span>
           {canFinish && active && <button class="iconbtn" aria-label="Finish task" title="Mark the task done" onClick={() => remote.send({ type: 'focus.finishTask' })}><IconCheck size={15} /></button>}
         </div>
-        {active && <div class="fspan">{spanText(f, left)}</div>}
+        {active && (f.step ? <StepLine step={f.step} left={f.stepsLeft} /> : <div class="fspan">{spanText(f, left)}</div>)}
         {f.phase === 'idle'
           ? <Dial size={196} fraction={f.minutes / 60} value={String(f.minutes)} glow={false} minutes={f.minutes} onMinutes={(m) => remote.send({ type: 'focus.minutes', minutes: m })} />
           : <FocusRing size={active ? 168 : 196} fraction={elapsed(f.sessionTotal, left)} resting={f.phase === 'paused'} {...focusFace(f)} />}
@@ -65,7 +65,7 @@ export function MiniFocus() {
             <button class="btn rounded big" onClick={() => remote.send({ type: 'focus.reset' })}>Start another</button>
           </div>
         ) : active ? (
-          <SessionButtons running={f.phase === 'running'} onAdd={() => remote.send({ type: 'focus.addMinute' })} onToggle={() => remote.send({ type: 'focus.toggle' })} onEnd={() => remote.send({ type: 'focus.stop' })} />
+          <SessionButtons running={f.phase === 'running'} onAdd={() => remote.send({ type: 'focus.addMinute' })} onToggle={() => remote.send({ type: 'focus.toggle' })} onEnd={() => remote.send({ type: 'focus.stop' })} onNext={f.step ? () => remote.send({ type: 'focus.nextStep' }) : undefined} />
         ) : (
           <button class="fmain" onClick={() => remote.send({ type: 'focus.toggle' })}>Start<IconPlay size={14} /></button>
         )}

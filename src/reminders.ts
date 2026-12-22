@@ -3,7 +3,7 @@
 import { notify, readFile, writeFile } from './bridge';
 import { addDays, dayKey, duration, minuteOfDay, timeString, weekday } from './model/day';
 import { occurs, taskOrder, type AppStore } from './model/store';
-import { showPopup } from './shell';
+import { autoStart, showPopup } from './shell';
 
 const FIRED_FILE = 'reminders-fired.json';
 const CHECK_IN_MINUTE = 21 * 60;
@@ -83,10 +83,20 @@ export class Reminders {
       }
     }
 
+    // Tasks that start their own timer. One that's already under way when Orbit opens gets the time it has left.
+    const key = dayKey(now);
+    const minute = minuteOfDay(now);
+    for (const task of d.tasks) {
+      if (!task.autoStart || task.startMinute === undefined || !occurs(task, key, weekday(now)) || d.status[key]?.[task.id]) continue;
+      const left = task.startMinute + task.minutes - minute;
+      const id = `auto.${task.id}@${key}`;
+      if (minute < task.startMinute || left < 1 || this.fired.has(id)) continue;
+      // Something else has the timer: this one waits for it.
+      if (autoStart(task, key, left)) this.remember(id);
+    }
+
     if (d.settings.eveningCheckIn) {
-      const key = dayKey(now);
       const id = `checkin@${key}`;
-      const minute = minuteOfDay(now);
       if (minute >= CHECK_IN_MINUTE && minute < CHECK_IN_MINUTE + 90 && !d.moods[key] && !this.fired.has(id)) {
         this.remember(id);
         showPopup({ title: 'How was today?', body: 'Take a moment to check in with yourself.', params: () => (d.moods[key] ? undefined : { kind: 'mood', day: key }) });

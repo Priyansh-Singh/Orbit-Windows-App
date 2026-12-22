@@ -3,7 +3,7 @@
 import { guessEmoji, guessMinutes } from './catalog';
 import { dateFromKey, dayKey } from './day';
 import { store as appStore, type AppStore } from './store';
-import { isoNow, newId, timeOfDayFromMinute, type PlanTask, type Priority, type Subtask, type TimeOfDay, type TodoItem } from './types';
+import { cleanTags, isoNow, newId, timeOfDayFromMinute, type PlanTask, type Priority, type Subtask, type TimeOfDay, type TodoItem } from './types';
 
 export interface EntryDraft {
   source: { kind: 'new' } | { kind: 'task'; task: PlanTask } | { kind: 'item'; item: TodoItem; listId: string };
@@ -22,11 +22,14 @@ export interface EntryDraft {
   startMinute?: number;
   repeatDays: number[];
   priority: Priority;
+  tags: string[];
+  /** Starts the focus timer by itself at the start time. */
+  autoStart: boolean;
 }
 
 const blank = (): EntryDraft => ({
   source: { kind: 'new' }, title: '', emoji: '✨', emojiTouched: false, color: Math.floor(Math.random() * 10), notes: '', steps: [],
-  day: dayKey(new Date()), timeOfDay: 'anytime', repeatDays: [], priority: 'none',
+  day: dayKey(new Date()), timeOfDay: 'anytime', repeatDays: [], priority: 'none', tags: [], autoStart: false,
 });
 
 export const draftForDay = (day: string, timeOfDay: TimeOfDay = 'anytime', startMinute?: number): EntryDraft => ({ ...blank(), day, timeOfDay, startMinute });
@@ -35,12 +38,12 @@ export const draftForList = (listId: string, priority: Priority): EntryDraft => 
 
 export const draftFromTask = (task: PlanTask, day: string): EntryDraft => ({
   ...blank(), source: { kind: 'task', task }, title: task.title, emoji: task.emoji, emojiTouched: true, color: task.color, minutes: task.minutes,
-  notes: task.notes, steps: task.subtasks, day: task.repeatDays.length ? day : task.date ?? day, timeOfDay: task.timeOfDay, startMinute: task.startMinute, repeatDays: task.repeatDays,
+  notes: task.notes, steps: task.subtasks, day: task.repeatDays.length ? day : task.date ?? day, timeOfDay: task.timeOfDay, startMinute: task.startMinute, repeatDays: task.repeatDays, tags: task.tags ?? [], autoStart: !!task.autoStart,
 });
 
 export const draftFromItem = (item: TodoItem, listId: string): EntryDraft => ({
   ...blank(), source: { kind: 'item', item, listId }, listId, title: item.title, emoji: item.emoji, emojiTouched: true, minutes: item.minutes,
-  notes: item.notes ?? '', steps: item.subtasks ?? [], priority: item.priority,
+  notes: item.notes ?? '', steps: item.subtasks ?? [], priority: item.priority, tags: item.tags ?? [],
 });
 
 export const isNewDraft = (d: EntryDraft) => d.source.kind === 'new';
@@ -60,6 +63,13 @@ export function draftToTask(d: EntryDraft): PlanTask {
   };
   if (d.startMinute === undefined) delete task.startMinute;
   else task.startMinute = d.startMinute;
+  const tags = cleanTags(d.tags);
+  if (tags.length) task.tags = tags;
+  else delete task.tags;
+  if (d.autoStart && task.startMinute !== undefined) task.autoStart = true;
+  else delete task.autoStart;
+  // A hand-picked place only means something in the part of the day where it was picked.
+  if (task.startMinute !== undefined || task.timeOfDay !== base.timeOfDay) delete task.order;
   if (d.repeatDays.length) {
     delete task.date;
     if (!wasRepeating(d)) task.startDate = d.day;
@@ -80,6 +90,8 @@ export function draftToItem(d: EntryDraft): TodoItem {
   if (d.minutes !== undefined) item.minutes = d.minutes;
   if (d.notes.trim()) item.notes = d.notes.trim();
   if (steps.length) item.subtasks = steps;
+  const tags = cleanTags(d.tags);
+  if (tags.length) item.tags = tags;
   return item;
 }
 

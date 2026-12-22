@@ -1,5 +1,6 @@
 // What the main window is showing: which screen, which day, and any open dialog or menu.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Spot } from '../model/arrange';
 import type { EntryDraft } from '../model/draft';
 import type { PlanTask } from '../model/types';
 
@@ -19,6 +20,15 @@ export interface DetailRequest {
   key: string;
 }
 
+/** A routine task dropped on another time: just today, or every time? */
+export interface RetimeRequest {
+  task: PlanTask;
+  key: string;
+  spot: Spot;
+  x: number;
+  y: number;
+}
+
 class UIState {
   screen: Screen = 'plan';
   planMode: PlanMode = 'day';
@@ -31,6 +41,9 @@ class UIState {
   brainDump = false;
   menu: MenuRequest | null = null;
   detail: DetailRequest | null = null;
+  retime: RetimeRequest | null = null;
+  /** Sorting out what's left from earlier days. */
+  leftovers = false;
   /** The day whose reflection is open. */
   reflect: string | null = null;
   /** Playing the intro again from Settings. */
@@ -46,14 +59,14 @@ class UIState {
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'retime' | 'leftovers' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
   }
 
   /** Whether something is open on top of the screen, so its shortcuts should stay quiet. */
   get covered(): boolean {
-    return !!(this.editor || this.quick || this.brainDump || this.menu || this.detail || this.reflect || document.querySelector('.scrim, .menu'));
+    return !!(this.editor || this.quick || this.brainDump || this.menu || this.detail || this.retime || this.leftovers || this.reflect || document.querySelector('.scrim, .menu'));
   }
 
   private burstTimer: ReturnType<typeof setTimeout> | undefined;

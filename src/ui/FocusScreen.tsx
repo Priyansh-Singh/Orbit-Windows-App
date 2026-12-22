@@ -53,11 +53,16 @@ function TaskPicker({ at, onClose }: { at: At; onClose: () => void }) {
   );
 }
 
+/** "Gather everything · 2 steps after this" */
+export const StepLine = ({ step, left }: { step: string; left: number }) => (
+  <span class="fstep"><b>{step}</b>{left > 0 ? ` · ${left} more after this` : ' · last step'}</span>
+);
+
 /** "+ 1 min", pause or resume, and End: the row under a running timer. */
-export function SessionButtons({ running, onAdd, onToggle, onEnd }: { running: boolean; onAdd: () => void; onToggle: () => void; onEnd: () => void }) {
+export function SessionButtons({ running, onAdd, onToggle, onEnd, onNext }: { running: boolean; onAdd: () => void; onToggle: () => void; onEnd: () => void; onNext?: () => void }) {
   return (
     <div class="session">
-      <button class="side" onClick={onAdd}>+ 1 min</button>
+      {onNext ? <button class="side" title="Tick this step off and go on" onClick={onNext}>Next step</button> : <button class="side" onClick={onAdd}>+ 1 min</button>}
       <button class="pausecap" aria-label={running ? 'Pause' : 'Resume'} title={running ? 'Pause' : 'Resume'} onClick={onToggle}>{running ? <IconPause size={20} /> : <IconPlay size={18} />}</button>
       <button class="side" onClick={onEnd}>End</button>
     </div>
@@ -95,6 +100,7 @@ export function FocusScreen() {
         <div class="ftitle">
           {s.phase === 'idle' && s.taskId && <span style={{ fontSize: 24 }}>{s.emoji}</span>}
           <span class="serif" style={{ fontSize: s.taskId ? 30 : 36 }}>{s.taskId ? s.label : s.phase === 'finished' ? 'Nice focus ✨' : 'Focus'}</span>
+          {active && s.step && <StepLine step={s.step} left={s.stepsLeft} />}
           {active && <span class="fspan">{spanText(s, s.remaining)}</span>}
         </div>
         {s.phase === 'idle'
@@ -103,7 +109,7 @@ export function FocusScreen() {
         {active && <div class="fclock serif" role="timer" aria-label={`${clockText(s.remaining)} left`}>{clockText(s.remaining)}</div>}
         <div class="fbuttons">
           {s.phase === 'idle' && <button class="fmain" onClick={() => focus.start()}>Start<IconPlay size={15} /></button>}
-          {active && <SessionButtons running={s.phase === 'running'} onAdd={() => focus.addMinute()} onToggle={() => focus.toggle()} onEnd={() => focus.stop()} />}
+          {active && <SessionButtons running={s.phase === 'running'} onAdd={() => focus.addMinute()} onToggle={() => focus.toggle()} onEnd={() => focus.stop()} onNext={s.step ? () => focus.nextStep() : undefined} />}
           {s.phase === 'finished' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
               {canFinish && <button class="fmain" onClick={() => finishFocusTask()}>Mark "{task.title}" done<IconCheck size={15} /></button>}
