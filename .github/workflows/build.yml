@@ -44,6 +44,7 @@ jobs:
         timeout-minutes: 12
         env:
           ORBIT_SMOKE: "1"
+          ORBIT_SMOKE_SHOTS: log
         run: node tests/windows/smoke.mjs
 
       - uses: actions/upload-artifact@v4
@@ -52,20 +53,6 @@ jobs:
           name: Smoke-test-screenshots
           path: smoke/*
           if-no-files-found: ignore
-
-      - name: TEMP print shots
-        if: always()
-        run: |
-          python -m pip install -q pillow
-          python - <<'PY'
-          import base64, io, glob
-          from PIL import Image
-          for n in ['routine-folded','routine-open','milestones','milestone-comet']:
-              for f in glob.glob(f'smoke/*{n}*.png'):
-                  im = Image.open(f).convert('RGB'); im.thumbnail((1100,900)); b = io.BytesIO(); im.save(b,'JPEG',quality=72)
-                  d = base64.b64encode(b.getvalue()).decode()
-                  for i in range(0,len(d),4000): print(f'SHOT {n} {d[i:i+4000]}')
-          PY
 
       - name: Collect installers
         run: |
