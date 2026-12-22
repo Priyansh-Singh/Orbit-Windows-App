@@ -2,14 +2,16 @@
 // They show the main window's data and send it commands; see remote.ts.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { hideSelf, onFocusChanged, routeParams } from '../../bridge';
-import { dialText, NOISE_KINDS, NOISE_LABEL } from '../../focus';
+import { clockText, elapsed, NOISE_KINDS, NOISE_LABEL, spanText } from '../../focus';
 import { parseBrainDump } from '../../model/brainDump';
 import { addDays, dayKey, duration, timeString, weekdayLong } from '../../model/day';
 import { store } from '../../model/store';
 import { MOOD_EMOJIS, MOOD_LABELS, TIME_LABEL } from '../../model/types';
 import { remote } from '../../remote';
-import { Check, Dial, EmojiBadge, LivingOrb, OrbitLogo, StreakBadges } from '../art';
-import { IconCheck, IconPause, IconPlay, IconPlus, IconPlus5, IconStop, IconX } from '../icons';
+import { Check, Dial, EmojiBadge, FocusRing, focusFace, LivingOrb, OrbitLogo, StreakBadges } from '../art';
+import { SessionButtons } from '../FocusScreen';
+import { IconCheck, IconPause, IconPlay, IconPlus, IconUp, IconVoice, IconX } from '../icons';
+import { useSpeak } from '../sheet';
 import { useSubscribe } from '../state';
 
 function useTick(ms: number) {
@@ -41,33 +43,31 @@ export function MiniFocus() {
   if (!f) return <div class="mini"><Head><span>Focus</span></Head></div>;
   const left = remote.remaining();
   const active = f.phase === 'running' || f.phase === 'paused';
-  const settable = f.phase === 'idle' || f.phase === 'finished';
-  const [value, unit] = dialText(f.phase, f.minutes, left);
-  const fraction = f.phase === 'idle' ? f.minutes / 60 : Math.min(1, left / 3600);
-  const label = f.label ? `${f.emoji} ${f.label}` : f.phase === 'finished' ? 'Nice focus ✨' : 'Focus time';
+  const label = f.label || (f.phase === 'finished' ? 'Nice focus ✨' : 'Focus');
   const task = f.taskId ? store.task(f.taskId) : undefined;
   const canFinish = task && f.taskKey && store.statusOf(task, f.taskKey) !== 'done';
-  const round = { width: 40, height: 40, borderRadius: 20 };
   return (
     <div class="mini">
       <Head><span>Focus</span></Head>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '8px 16px 16px' }}>
-        <Dial size={190} fraction={fraction} value={value} unit={unit} glow={f.phase === 'running'} minutes={f.minutes} onMinutes={settable ? (m) => remote.send({ type: 'focus.minutes', minutes: m }) : undefined} />
-        <div style={{ fontSize: 13, fontWeight: 600, textAlign: 'center', maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</div>
+      <div class="glow minibody">
+        <div class="minititle">
+          <span class="serif">{label}</span>
+          {canFinish && active && <button class="iconbtn" aria-label="Finish task" title="Mark the task done" onClick={() => remote.send({ type: 'focus.finishTask' })}><IconCheck size={15} /></button>}
+        </div>
+        {active && <div class="fspan">{spanText(f, left)}</div>}
+        {f.phase === 'idle'
+          ? <Dial size={196} fraction={f.minutes / 60} value={String(f.minutes)} glow={false} minutes={f.minutes} onMinutes={(m) => remote.send({ type: 'focus.minutes', minutes: m })} />
+          : <FocusRing size={active ? 168 : 196} fraction={elapsed(f.sessionTotal, left)} resting={f.phase === 'paused'} {...focusFace(f)} />}
+        {active && <div class="fclock serif" role="timer" aria-label={`${clockText(left)} left`}>{clockText(left)}</div>}
         {f.phase === 'finished' ? (
-          <div class="row" style={{ justifyContent: 'center', height: 52 }}>
-            {canFinish && <button class="btn accent big" onClick={() => remote.send({ type: 'focus.finishTask' })}><IconCheck size={14} />Mark done</button>}
-            <button class="btn big" onClick={() => remote.send({ type: 'focus.reset' })}>Start another</button>
+          <div class="row" style={{ justifyContent: 'center', height: 44 }}>
+            {canFinish && <button class="btn rounded accent big" onClick={() => remote.send({ type: 'focus.finishTask' })}><IconCheck size={14} />Mark done</button>}
+            <button class="btn rounded big" onClick={() => remote.send({ type: 'focus.reset' })}>Start another</button>
           </div>
+        ) : active ? (
+          <SessionButtons running={f.phase === 'running'} onAdd={() => remote.send({ type: 'focus.addMinute' })} onToggle={() => remote.send({ type: 'focus.toggle' })} onEnd={() => remote.send({ type: 'focus.stop' })} />
         ) : (
-          <div class="row" style={{ justifyContent: 'center' }}>
-            <button class="btn icon" style={round} aria-label="Stop" title="Stop" disabled={!active} onClick={() => remote.send({ type: 'focus.stop' })}><IconStop size={13} /></button>
-            <button class="btn accent" style={{ width: 52, height: 52, borderRadius: 26, padding: 0 }} aria-label={f.phase === 'running' ? 'Pause' : 'Start'} onClick={() => remote.send({ type: 'focus.toggle' })}>
-              {f.phase === 'running' ? <IconPause size={18} /> : <IconPlay size={16} />}
-            </button>
-            <button class="btn icon" style={round} aria-label="Add 5 minutes" title="Add 5 minutes" onClick={() => remote.send({ type: 'focus.add5' })}><IconPlus5 size={16} /></button>
-            {canFinish && active && <button class="btn icon" style={round} aria-label="Finish task" title="Mark the task done" onClick={() => remote.send({ type: 'focus.finishTask' })}><IconCheck size={15} /></button>}
-          </div>
+          <button class="fmain" onClick={() => remote.send({ type: 'focus.toggle' })}>Start<IconPlay size={14} /></button>
         )}
         <div class="seg">
           {NOISE_KINDS.map((k) => (
@@ -86,6 +86,7 @@ export function QuickAdd() {
   const [text, setText] = useState('');
   const [target, setTarget] = useState<'plan' | 'list'>('plan');
   const input = useRef<HTMLInputElement>(null);
+  const [speak, voiceError] = useSpeak(input);
   const parsed = useMemo(() => parseBrainDump(text, 'organize', new Date()), [text]);
 
   useEffect(() => {
@@ -111,13 +112,18 @@ export function QuickAdd() {
       if (e.key === 'Escape') void hideSelf();
       if (e.key === 'Tab') (e.preventDefault(), setTarget(target === 'plan' ? 'list' : 'plan'));
     }}>
-      <div class="row" style={{ flexWrap: 'nowrap', padding: '12px 12px 10px', gap: 10, borderBottom: '1px solid var(--line-soft)' }} data-tauri-drag-region="deep">
-        <LivingOrb size={20} />
-        <input ref={input} class="field" style={{ flex: 1, height: 38, fontSize: 15, border: 'none', background: 'transparent', padding: '0 4px' }} placeholder="Add anything" value={text}
-          aria-label="Add anything" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-        <div class="seg">
-          <button class={target === 'plan' ? 'on' : ''} onClick={() => setTarget('plan')}>Plan</button>
-          <button class={target === 'list' ? 'on' : ''} onClick={() => setTarget('list')}>{store.defaultList?.name ?? 'To-do'}</button>
+      <div class="qhead" data-tauri-drag-region="deep">
+        <input ref={input} class="serif" placeholder="Add anything" value={text} aria-label="Add anything" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        {voiceError && <div class="error">{voiceError}</div>}
+        <div class="qchips">
+          <button class={`qchip ${target === 'plan' ? 'on' : ''}`} aria-pressed={target === 'plan'} title="Tab switches" onClick={() => setTarget('plan')}>My day</button>
+          <button class={`qchip ${target === 'list' ? 'on' : ''}`} aria-pressed={target === 'list'} title="Tab switches" onClick={() => setTarget('list')}>{store.defaultList?.name ?? 'To-do'}</button>
+          <span style={{ flex: 1 }} />
+          {parsed.length ? (
+            <button class="lightcap" onClick={submit}><IconUp size={13} />{parsed.length > 1 ? `Add ${parsed.length}` : 'Add'}</button>
+          ) : (
+            <button class="lightcap" title="Windows voice typing (Windows + H)" onClick={speak}><IconVoice size={14} />Speak</button>
+          )}
         </div>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>

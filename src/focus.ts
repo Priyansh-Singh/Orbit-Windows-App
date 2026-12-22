@@ -1,6 +1,7 @@
 // The visual focus timer (FocusTimer.swift) and the generated focus sounds (NoisePlayer / NoiseGenerator).
 // It lives in the main window, so it keeps running when the window is hidden in the tray.
 import { notify, setTaskbarProgress } from './bridge';
+import { minuteOfDay, timeString } from './model/day';
 import type { PlanTask } from './model/types';
 
 export type FocusPhase = 'idle' | 'running' | 'paused' | 'finished';
@@ -9,15 +10,6 @@ export type NoiseKind = 'off' | 'brown' | 'pink' | 'white';
 export const NOISE_KINDS: NoiseKind[] = ['off', 'brown', 'pink', 'white'];
 export const NOISE_LABEL: Record<NoiseKind, string> = { off: 'Off', brown: 'Brown', pink: 'Pink', white: 'White' };
 export const NOISE_SUBTITLE: Record<NoiseKind, string> = { off: 'Silence', brown: 'Deep, like a waterfall', pink: 'Soft, like steady rain', white: 'Bright, like a fan' };
-
-/** The number and word in the middle of the dial (centerValue and centerLabel in FocusView.swift). */
-export function dialText(phase: FocusPhase, minutes: number, remaining: number): [string, string] {
-  if (phase === 'idle') return [String(minutes), 'MINS'];
-  if (phase === 'finished') return ['0', 'DONE'];
-  const left = Math.ceil(remaining);
-  const value = String(left >= 60 ? Math.ceil(left / 60) : left);
-  return [value, phase === 'paused' ? 'PAUSED' : left >= 60 ? 'MINS LEFT' : 'SECONDS'];
-}
 
 export interface FocusState {
   phase: FocusPhase;
@@ -29,7 +21,29 @@ export interface FocusState {
   label: string;
   emoji: string;
   noise: NoiseKind;
+  color: number;
+  /** When the session started, in milliseconds. */
+  startedAt: number;
+  alarm: boolean;
 }
+
+/** What's left, as "24:07" or "1:02:30". */
+export function clockText(remaining: number): string {
+  const left = Math.ceil(remaining);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const h = Math.floor(left / 3600);
+  const m = Math.floor(left / 60) % 60;
+  return h ? `${h}:${two(m)}:${two(left % 60)}` : `${m}:${two(left % 60)}`;
+}
+
+/** "2:04 PM → 2:29 PM", or when it started while it's paused. */
+export function spanText(f: { phase: FocusPhase; startedAt: number }, remaining: number, now = Date.now()): string {
+  const at = (ms: number) => timeString(minuteOfDay(new Date(ms)));
+  return f.phase === 'paused' ? `Started ${at(f.startedAt)} · paused` : `${at(f.startedAt)} → ${at(now + remaining * 1000)}`;
+}
+
+/** How much of the session is over, 0 to 1. */
+export const elapsed = (sessionTotal: number, remaining: number) => (sessionTotal > 0 ? Math.max(0, Math.min(1, 1 - remaining / sessionTotal)) : 0);
 
 type Listener = () => void;
 
@@ -43,6 +57,10 @@ export class FocusTimer {
   taskKey: string | undefined;
   label = '';
   emoji = '';
+  color = 0;
+  startedAt = 0;
+  /** Whether Windows says so when the time is up. */
+  alarm = true;
   finishCount = 0;
   /** Called with the whole minutes focused when a session ends. */
   onFocused?: (minutes: number) => void;
@@ -78,11 +96,6 @@ export class FocusTimer {
     }
   }
 
-  /** Portion of the 60-minute dial to fill. */
-  dialFraction(): number {
-    return this.phase === 'idle' ? this.minutes / 60 : Math.min(1, this.remaining() / 3600);
-  }
-
   get sessionMinutes() {
     return Math.max(1, Math.round(this.sessionTotal / 60));
   }
@@ -96,7 +109,8 @@ export class FocusTimer {
 
   start() {
     this.sessionTotal = this.minutes * 60;
-    this.endAt = Date.now() + this.sessionTotal * 1000;
+    this.startedAt = Date.now();
+    this.endAt = this.startedAt + this.sessionTotal * 1000;
     this.phase = 'running';
     this.startTicking();
     this.noise.resume();
@@ -127,17 +141,17 @@ export class FocusTimer {
     else this.start();
   }
 
-  addFiveMinutes() {
-    if (this.phase === 'running') {
-      this.endAt += 300_000;
-      this.sessionTotal += 300;
-    } else if (this.phase === 'paused') {
-      this.pausedRemaining += 300;
-      this.sessionTotal += 300;
-    } else {
-      this.minutes = Math.min(60, this.minutes + 5);
-      this.phase = 'idle';
-    }
+  /** Gives the running or paused session a little longer. */
+  addMinute() {
+    if (this.phase === 'running') this.endAt += 60_000;
+    else if (this.phase === 'paused') this.pausedRemaining += 60;
+    else return;
+    this.sessionTotal += 60;
+    this.changed();
+  }
+
+  setAlarm(on: boolean) {
+    this.alarm = on;
     this.changed();
   }
 
@@ -165,6 +179,7 @@ export class FocusTimer {
     this.taskKey = key;
     this.label = task.title;
     this.emoji = task.emoji;
+    this.color = task.color;
     this.minutes = Math.min(60, Math.max(1, task.minutes));
     this.phase = 'idle';
     this.changed();
@@ -194,6 +209,9 @@ export class FocusTimer {
       label: this.label,
       emoji: this.emoji,
       noise: this.noise.kind,
+      color: this.color,
+      startedAt: this.startedAt,
+      alarm: this.alarm,
     };
   }
 
@@ -216,7 +234,7 @@ export class FocusTimer {
       this.finishCount++;
       this.noise.suspend();
       this.onFocused?.(this.sessionMinutes);
-      void notify('Focus session done ✨', this.label ? `Nice work on ${this.label}. Take a breath.` : 'Nice work. Take a breath and stretch.');
+      if (this.alarm) void notify('Focus session done ✨', this.label ? `Nice work on ${this.label}. Take a breath.` : 'Nice work. Take a breath and stretch.');
       this.changed();
       this.onFinished?.();
       return;

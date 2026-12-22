@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, duration, hourLabel, isToday, minuteOfDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
 import { groupDay, isOpen, routineLine, routineState, ROUTINE_TITLE, toggleOpen } from '../../model/routines';
+import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { TIME_LABEL, timeOfDayFromMinute, type PlanTask, type TimeOfDay } from '../../model/types';
 import { EmojiBadge } from '../art';
@@ -123,7 +124,7 @@ export function WeekView({ date }: { date: Date }) {
   const newAt = (day: Date, e: MouseEvent) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const minute = Math.max(0, Math.min(1410, Math.floor((((e.clientY - rect.top + top) / HOUR) * 60) / 30) * 30));
-    ui.set({ editor: { day: dayKey(day), timeOfDay: timeOfDayFromMinute(minute), startMinute: minute } });
+    ui.set({ quick: draftForDay(dayKey(day), timeOfDayFromMinute(minute), minute) });
   };
 
   return (
@@ -156,7 +157,7 @@ export function WeekView({ date }: { date: Date }) {
             const key = dayKey(d);
             const any = perDay[i].filter((t) => t.startMinute === undefined);
             return (
-              <div key={key} onDblClick={() => ui.set({ editor: { day: key, timeOfDay: 'anytime' } })}>
+              <div key={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
                 {any.map((t) => {
                   const status = store.statusOf(t, key);
                   return (

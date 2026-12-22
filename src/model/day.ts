@@ -101,6 +101,33 @@ export function repeatSummary(days: number[]): string {
   return [...set].sort((a, b) => a - b).filter((d) => d >= 1 && d <= 7).map(weekdayShortOf).join(', ');
 }
 
+/** The same, as it reads on the task card. */
+export function repeatSentence(days: number[]): string {
+  const summary = repeatSummary(days);
+  const one = new Set(days).size === 1 && days[0] >= 1 && days[0] <= 7;
+  return { Once: 'Just once', Weekdays: 'Every weekday', Weekends: 'Every weekend' }[summary] ?? (one ? `Every ${WEEKDAY_LONG[days[0] - 1]}` : summary);
+}
+
+/** "15 minutes", "1 hour 30 minutes" */
+export function longDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const parts = h ? [h === 1 ? '1 hour' : `${h} hours`] : [];
+  if (m || !h) parts.push(m === 1 ? '1 minute' : `${m} minutes`);
+  return parts.join(' ');
+}
+
+/** "Today", "Tomorrow", "Yesterday" or nothing. */
+export function nearby(date: Date, now = new Date()): string | undefined {
+  return [-1, 0, 1].map((n) => (sameDay(addDays(now, n), date) ? ['Yesterday', 'Today', 'Tomorrow'][n + 1] : undefined)).find(Boolean);
+}
+
+/** "Today · Thursday, December 17" */
+export const fullTitle = (date: Date) => [nearby(date), `${weekdayLong(date)}, ${monthName(date)} ${date.getDate()}`].filter(Boolean).join(' · ');
+
+/** "Today" or "Thu, Dec 17" */
+export const shortTitle = (date: Date) => nearby(date) ?? `${weekdayShort(date)}, ${monthName(date).slice(0, 3)} ${date.getDate()}`;
+
 export function relativeAgo(ms: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ms) / 1000));
   if (s < 45) return 'just now';

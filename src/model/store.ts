@@ -255,9 +255,14 @@ export class AppStore {
 
   /** Moves this day's occurrence to the next day, without guilt. */
   moveToTomorrow(task: PlanTask, fromKey: string) {
-    const tomorrow = dayKey(addDays(dateFromKey(fromKey), 1));
+    this.moveTask(task, fromKey, dayKey(addDays(dateFromKey(fromKey), 1)));
+  }
+
+  /** Moves a task to another day. For a repeating task only this day's one moves; the routine stays. */
+  moveTask(task: PlanTask, fromKey: string, toKey: string) {
+    if (fromKey === toKey) return;
     if (task.repeatDays.length) {
-      const copy: PlanTask = { ...structuredClone(task), id: newId(), repeatDays: [], date: tomorrow, startDate: tomorrow, excludedDates: [], createdAt: isoNow() };
+      const copy: PlanTask = { ...structuredClone(task), id: newId(), repeatDays: [], date: toKey, startDate: toKey, excludedDates: [], createdAt: isoNow() };
       delete copy.endDate;
       this.mutate((d) => {
         const i = d.tasks.findIndex((t) => t.id === task.id);
@@ -267,9 +272,19 @@ export class AppStore {
     } else {
       this.mutate((d) => {
         const i = d.tasks.findIndex((t) => t.id === task.id);
-        if (i >= 0) d.tasks[i] = { ...d.tasks[i], date: tomorrow };
+        if (i >= 0) d.tasks[i] = { ...d.tasks[i], date: toKey };
       });
     }
+  }
+
+  /** Takes a task off this day and puts it on a list, with its length, steps and notes. A routine only leaves this day. */
+  moveToList(task: PlanTask, fromKey: string, listId: string) {
+    if (!this.data.lists.some((l) => l.id === listId)) return;
+    const item: TodoItem = { id: newId(), title: task.title, emoji: task.emoji, priority: 'none', done: false, createdAt: isoNow(), minutes: task.minutes };
+    if (task.notes) item.notes = task.notes;
+    if (task.subtasks.length) item.subtasks = structuredClone(task.subtasks);
+    this.putItem(item, listId);
+    this.deleteTask(task, task.repeatDays.length ? fromKey : undefined);
   }
 
   // MARK: Lists
@@ -306,7 +321,26 @@ export class AppStore {
     const clean = title.trim();
     if (!clean) return;
     const item: TodoItem = { id: newId(), title: clean, emoji: emoji ?? guessEmoji(clean, '📝'), priority, done: false, createdAt: isoNow() };
+    this.putItem(item, listId);
+  }
+
+  putItem(item: TodoItem, listId: string) {
     this.mutate((d) => d.lists.find((l) => l.id === listId)?.items.push(item));
+  }
+
+  /** Saves an edited item, on another list if that's where it goes now. */
+  saveItem(item: TodoItem, fromList: string, toList: string) {
+    this.mutate((d) => {
+      const from = d.lists.find((l) => l.id === fromList);
+      const to = d.lists.find((l) => l.id === toList);
+      if (!from || !to) return;
+      const i = from.items.findIndex((x) => x.id === item.id);
+      if (from === to && i >= 0) from.items[i] = item;
+      else {
+        if (i >= 0) from.items.splice(i, 1);
+        to.items.push(item);
+      }
+    });
   }
 
   private updateItem(itemId: string, listId: string, change: (i: TodoItem) => void) {
@@ -335,11 +369,6 @@ export class AppStore {
     this.updateItem(itemId, listId, (i) => (i.priority = priority));
   }
 
-  renameItem(itemId: string, listId: string, title: string) {
-    const clean = title.trim();
-    if (clean) this.updateItem(itemId, listId, (i) => (i.title = clean));
-  }
-
   deleteItem(itemId: string, listId: string) {
     this.mutate((d) => {
       const l = d.lists.find((x) => x.id === listId);
@@ -358,8 +387,8 @@ export class AppStore {
   scheduleToday(item: TodoItem) {
     const today = dayKey(new Date());
     this.addTask({
-      id: newId(), title: item.title, emoji: item.emoji, color: Math.floor(Math.random() * 10), minutes: guessMinutes(item.title),
-      timeOfDay: 'anytime', repeatDays: [], date: today, startDate: today, excludedDates: [], notes: '', subtasks: [], createdAt: isoNow(),
+      id: newId(), title: item.title, emoji: item.emoji, color: Math.floor(Math.random() * 10), minutes: item.minutes ?? guessMinutes(item.title),
+      timeOfDay: 'anytime', repeatDays: [], date: today, startDate: today, excludedDates: [], notes: item.notes ?? '', subtasks: structuredClone(item.subtasks ?? []), createdAt: isoNow(),
     });
   }
 

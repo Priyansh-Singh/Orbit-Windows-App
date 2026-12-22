@@ -1,11 +1,11 @@
 // The focus timer as a full screen (FocusView.swift): sounds, a task to focus on, the dial and its buttons.
 import { useState } from 'preact/hooks';
-import { dialText, focus, NOISE_KINDS, NOISE_LABEL, NOISE_SUBTITLE, type NoiseKind } from '../focus';
+import { clockText, elapsed, focus, NOISE_KINDS, NOISE_LABEL, NOISE_SUBTITLE, spanText, type NoiseKind } from '../focus';
 import { dayKey, duration } from '../model/day';
 import { store } from '../model/store';
 import { finishFocusTask, focusOn, open } from '../shell';
-import { Dial } from './art';
-import { IconCheck, IconFocus, IconMini, IconPause, IconPlay, IconPlus5, IconSound, IconStop } from './icons';
+import { Dial, FocusRing, focusFace } from './art';
+import { IconAlarm, IconCheck, IconFocus, IconMini, IconPause, IconPlay, IconSound } from './icons';
 import { Menu, under, type At } from './menu';
 import { useSubscribe } from './state';
 
@@ -53,48 +53,57 @@ function TaskPicker({ at, onClose }: { at: At; onClose: () => void }) {
   );
 }
 
+/** "+ 1 min", pause or resume, and End: the row under a running timer. */
+export function SessionButtons({ running, onAdd, onToggle, onEnd }: { running: boolean; onAdd: () => void; onToggle: () => void; onEnd: () => void }) {
+  return (
+    <div class="session">
+      <button class="side" onClick={onAdd}>+ 1 min</button>
+      <button class="pausecap" aria-label={running ? 'Pause' : 'Resume'} title={running ? 'Pause' : 'Resume'} onClick={onToggle}>{running ? <IconPause size={20} /> : <IconPlay size={18} />}</button>
+      <button class="side" onClick={onEnd}>End</button>
+    </div>
+  );
+}
+
 export function FocusScreen() {
   useSubscribe(focus, store);
   const [menu, setMenu] = useState<{ kind: 'sound' | 'task'; at: At } | null>(null);
   const s = focus.state();
   const active = s.phase === 'running' || s.phase === 'paused';
-  const [value, unit] = dialText(s.phase, s.minutes, s.remaining);
-  const settable = s.phase === 'idle' || s.phase === 'finished';
   const today = store.focusMinutes(dayKey(new Date()));
   const task = s.taskId ? store.task(s.taskId) : undefined;
   const canFinish = s.phase === 'finished' && task && s.taskKey && store.statusOf(task, s.taskKey) !== 'done';
+  const setAlarm = (on: boolean) => {
+    store.updateSettings({ focusAlarm: on });
+    focus.setAlarm(on);
+  };
 
   return (
     <>
       <div class="toolbar">
         <div class="group"><h1>Focus</h1></div>
         <div class="group">
-          <button class={`btn ${s.noise === 'off' ? '' : 'primary'}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: 'sound', at: under(e) })}><IconSound size={14} />{s.noise === 'off' ? 'Tune in' : `${NOISE_LABEL[s.noise]} noise`}</button>
-          <button class={`btn ${s.taskId ? 'primary' : ''}`} aria-haspopup="menu" disabled={active} onClick={(e) => setMenu({ kind: 'task', at: under(e) })}><IconFocus size={14} />{s.taskId ? 'Change task' : 'Pick a task'}</button>
-          <button class="btn" title="Keep the timer on top of your other windows" onClick={() => void open('mini')}><IconMini size={14} />Float</button>
+          <button class={`btn rounded ${s.noise === 'off' ? '' : 'primary'}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: 'sound', at: under(e) })}><IconSound size={14} />{s.noise === 'off' ? 'Tune in' : `${NOISE_LABEL[s.noise]} noise`}</button>
+          {active ? (
+            <button class="btn rounded" role="switch" aria-checked={s.alarm} aria-label="Tell me when time is up" title="Tell me when time is up" onClick={() => setAlarm(!s.alarm)}><IconAlarm size={14} />{s.alarm ? 'On' : 'Off'}</button>
+          ) : (
+            <button class={`btn rounded ${s.taskId ? 'primary' : ''}`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: 'task', at: under(e) })}><IconFocus size={14} />{s.taskId ? 'Change task' : 'Pick a task'}</button>
+          )}
+          <button class="btn rounded" title="Keep the timer on top of your other windows" onClick={() => void open('mini')}><IconMini size={14} />Float</button>
         </div>
       </div>
       <div class="scroll glow focusscreen">
         <div class="ftitle">
-          {s.taskId ? (
-            <>
-              <span style={{ fontSize: 26 }}>{s.emoji}</span>
-              <span class="serif" style={{ fontSize: 30 }}>{s.label}</span>
-            </>
-          ) : (
-            <span class="serif" style={{ fontSize: 36 }}>{s.phase === 'finished' ? 'Nice focus ✨' : 'Focus'}</span>
-          )}
+          {s.phase === 'idle' && s.taskId && <span style={{ fontSize: 24 }}>{s.emoji}</span>}
+          <span class="serif" style={{ fontSize: s.taskId ? 30 : 36 }}>{s.taskId ? s.label : s.phase === 'finished' ? 'Nice focus ✨' : 'Focus'}</span>
+          {active && <span class="fspan">{spanText(s, s.remaining)}</span>}
         </div>
-        <Dial size={320} fraction={focus.dialFraction()} value={value} unit={unit} glow={s.phase === 'running'} minutes={s.minutes} onMinutes={settable ? (m) => focus.setMinutes(m) : undefined} />
+        {s.phase === 'idle'
+          ? <Dial size={320} fraction={s.minutes / 60} value={String(s.minutes)} glow={false} minutes={s.minutes} onMinutes={(m) => focus.setMinutes(m)} />
+          : <FocusRing size={320} fraction={elapsed(s.sessionTotal, s.remaining)} resting={s.phase === 'paused'} {...focusFace(s)} />}
+        {active && <div class="fclock serif" role="timer" aria-label={`${clockText(s.remaining)} left`}>{clockText(s.remaining)}</div>}
         <div class="fbuttons">
           {s.phase === 'idle' && <button class="fmain" onClick={() => focus.start()}>Start<IconPlay size={15} /></button>}
-          {active && (
-            <>
-              <button class="fround" aria-label="Stop" title="Stop" onClick={() => focus.stop()}><IconStop size={16} /></button>
-              <button class="fmain" onClick={() => focus.toggle()}>{s.phase === 'running' ? <>Pause<IconPause size={16} /></> : <>Resume<IconPlay size={15} /></>}</button>
-              <button class="fround" aria-label="Add 5 minutes" title="Add 5 minutes" onClick={() => focus.addFiveMinutes()}><IconPlus5 size={19} /></button>
-            </>
-          )}
+          {active && <SessionButtons running={s.phase === 'running'} onAdd={() => focus.addMinute()} onToggle={() => focus.toggle()} onEnd={() => focus.stop()} />}
           {s.phase === 'finished' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
               {canFinish && <button class="fmain" onClick={() => finishFocusTask()}>Mark "{task.title}" done<IconCheck size={15} /></button>}
@@ -102,7 +111,7 @@ export function FocusScreen() {
             </div>
           )}
         </div>
-        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{today ? `${duration(today)} focused today` : settable ? 'Drag the ring to set your time' : 'Every minute counts'}</div>
+        {!active && <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{today ? `${duration(today)} focused today` : 'Drag the ring to set your time'}</div>}
       </div>
       {menu?.kind === 'sound' && <SoundMenu at={menu.at} onClose={() => setMenu(null)} />}
       {menu?.kind === 'task' && <TaskPicker at={menu.at} onClose={() => setMenu(null)} />}

@@ -1,18 +1,10 @@
 // What the main window is showing: which screen, which day, and any open dialog or menu.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { PlanTask, TimeOfDay } from '../model/types';
+import type { EntryDraft } from '../model/draft';
+import type { PlanTask } from '../model/types';
 
 export type Screen = 'plan' | 'lists' | 'focus' | 'progress' | 'settings';
 export type PlanMode = 'day' | 'week' | 'month';
-
-export interface EditorRequest {
-  task?: PlanTask;
-  /** The day a new task goes on, or the day an existing one was opened from. */
-  day?: string;
-  timeOfDay?: TimeOfDay;
-  startMinute?: number;
-  title?: string;
-}
 
 export interface MenuRequest {
   task: PlanTask;
@@ -32,7 +24,10 @@ class UIState {
   planMode: PlanMode = 'day';
   cursor = new Date();
   search = '';
-  editor: EditorRequest | null = null;
+  /** The full add or edit page. */
+  editor: EntryDraft | null = null;
+  /** The quick add bar. */
+  quick: EntryDraft | null = null;
   brainDump = false;
   menu: MenuRequest | null = null;
   detail: DetailRequest | null = null;
@@ -51,14 +46,14 @@ class UIState {
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'brainDump' | 'menu' | 'detail' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
   }
 
   /** Whether something is open on top of the screen, so its shortcuts should stay quiet. */
   get covered(): boolean {
-    return !!(this.editor || this.brainDump || this.menu || this.detail || this.reflect || document.querySelector('.scrim, .menu'));
+    return !!(this.editor || this.quick || this.brainDump || this.menu || this.detail || this.reflect || document.querySelector('.scrim, .menu'));
   }
 
   private burstTimer: ReturnType<typeof setTimeout> | undefined;

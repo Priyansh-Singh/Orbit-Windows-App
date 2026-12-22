@@ -67,6 +67,10 @@ export interface TodoItem {
   done: boolean;
   doneAt?: string;
   createdAt: string;
+  /** Optional extras. Left out until they're used, so items from an older Orbit don't look changed. */
+  minutes?: number;
+  notes?: string;
+  subtasks?: Subtask[];
 }
 
 export interface TodoList {
@@ -108,6 +112,8 @@ export interface AppSettings {
   launchAtLogin: boolean;
   quickAddShortcut: string;
   noise: 'off' | 'brown' | 'pink' | 'white';
+  /** Whether Windows tells you when a focus session is over. */
+  focusAlarm: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -124,6 +130,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   launchAtLogin: false,
   quickAddShortcut: 'CommandOrControl+Alt+Space',
   noise: 'off',
+  focusAlarm: true,
 };
 
 export interface AppData {
@@ -327,6 +334,12 @@ export function decodeItem(v: unknown): TodoItem | undefined {
     };
     const doneAt = opt(o, 'doneAt', normalizeTime);
     if (doneAt !== undefined) item.doneAt = doneAt;
+    const minutes = opt(o, 'minutes', int);
+    if (minutes !== undefined) item.minutes = minutes;
+    const notes = opt(o, 'notes', str);
+    if (notes !== undefined) item.notes = notes;
+    const subtasks = opt(o, 'subtasks', arr(subtask));
+    if (subtasks !== undefined) item.subtasks = subtasks;
     return item;
   } catch {
     return undefined;
@@ -343,6 +356,9 @@ export function encodeItem(i: TodoItem): Record<string, unknown> {
     createdAt: i.createdAt,
   };
   if (i.doneAt !== undefined) out.doneAt = i.doneAt;
+  if (i.minutes !== undefined) out.minutes = Math.trunc(i.minutes);
+  if (i.notes !== undefined) out.notes = i.notes;
+  if (i.subtasks !== undefined) out.subtasks = i.subtasks.map((s) => ({ id: s.id, title: s.title }));
   return out;
 }
 

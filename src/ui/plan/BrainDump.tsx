@@ -1,12 +1,12 @@
 // Brain dump: type everything on your mind, Orbit turns it into tasks (the iPhone's planner).
 import { useMemo, useState } from 'preact/hooks';
-import { startVoiceTyping } from '../../bridge';
 import { addDays, dayKey, duration, timeString, weekdayLong } from '../../model/day';
 import { parseBrainDump, PLANNER_MODES, type ParsedTask, type PlannerMode } from '../../model/brainDump';
 import { store } from '../../model/store';
 import { isoNow, newId, TIME_LABEL, type PlanTask } from '../../model/types';
 import { Check, EmojiBadge, PlannerOrb } from '../art';
 import { IconMic, IconX } from '../icons';
+import { useSpeak } from '../sheet';
 import { ui, useAutoFocus, useEscape } from '../state';
 
 const SHORT: Record<PlannerMode, string> = { organize: 'Organize', prioritize: 'Prioritize', planDay: 'Plan my day' };
@@ -20,7 +20,6 @@ export function BrainDump() {
   const [text, setText] = useState('');
   const [mode, setMode] = useState<PlannerMode>('planDay');
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const [voiceError, setVoiceError] = useState('');
   const area = useAutoFocus<HTMLTextAreaElement>();
   const results = useMemo(() => parseBrainDump(text, mode, new Date()), [text, mode]);
   const chosen = results.filter((r) => !excluded.has(r.title.toLowerCase()));
@@ -28,16 +27,7 @@ export function BrainDump() {
 
   useEscape(close);
 
-  /** Windows voice typing writes into the box as you talk, the way the iPhone's Speak button does. */
-  const speak = async () => {
-    setVoiceError('');
-    area.current?.focus();
-    try {
-      await startVoiceTyping();
-    } catch (e) {
-      setVoiceError(typeof e === 'string' ? e : 'Press Windows + H to speak instead of typing.');
-    }
-  };
+  const [speak, voiceError] = useSpeak(area);
 
   const toggle = (t: ParsedTask) => {
     const k = t.title.toLowerCase();
@@ -93,7 +83,7 @@ export function BrainDump() {
               onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
               onKeyDown={(e) => e.ctrlKey && e.key === 'Enter' && chosen.length && addToPlan()} aria-label="Everything on your mind" />
             <div class="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-              <button class="btn" title="Windows voice typing (Windows + H)" onClick={() => void speak()}><IconMic size={14} />Speak</button>
+              <button class="btn" title="Windows voice typing (Windows + H)" onClick={speak}><IconMic size={14} />Speak</button>
               <span class={voiceError ? 'error' : 'muted'} style={{ fontSize: 12, lineHeight: 1.45 }}>{voiceError || 'Messy is fine. Try: "call mom, laundry tonight, finish report asap, gym at 6pm"'}</span>
             </div>
           </div>

@@ -153,8 +153,8 @@ function run(cmd: Command) {
     case 'focus.reset':
       focus.reset();
       return focus.detach();
-    case 'focus.add5':
-      return focus.addFiveMinutes();
+    case 'focus.addMinute':
+      return focus.addMinute();
     case 'focus.minutes':
       return focus.setMinutes(cmd.minutes);
     case 'focus.finishTask':
@@ -223,6 +223,7 @@ export async function startMain() {
   focus.onFocused = (minutes) => store.addFocus(minutes);
   focus.onFinished = () => ui.celebrate();
   focus.setNoise(store.settings.noise);
+  focus.setAlarm(store.settings.focusAlarm);
   void setCloseToTray(store.settings.closeToTray);
 }
 

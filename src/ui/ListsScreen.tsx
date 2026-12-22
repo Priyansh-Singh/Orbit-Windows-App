@@ -1,11 +1,14 @@
 // To-do lists: the lists on the left of the panel, the chosen list by priority on the right.
 import { useRef, useState } from 'preact/hooks';
 import { EMOJI_CHOICES, LIST_TEMPLATES, listSuggestions } from '../model/catalog';
+import { duration } from '../model/day';
+import { draftForList, draftFromItem } from '../model/draft';
 import { store } from '../model/store';
 import { PRIORITY_TITLE, type Priority, type TodoItem, type TodoList } from '../model/types';
 import { Check, EmojiBadge, itemColor, PlannerOrb } from './art';
 import { IconCheck, IconDown, IconEdit, IconMore, IconPlan, IconPlus, IconRefresh, IconTrash, IconX } from './icons';
 import { Confirm, Dialog, Menu, under, type At } from './menu';
+import { PRIORITIES, priorityName } from './plan/TaskEditor';
 import { ui, useAutoFocus, useSubscribe } from './state';
 
 /** The ring plays only right after an item is ticked, not every time the list is shown. */
@@ -31,23 +34,24 @@ function RenameField({ value, label, style, onDone }: { value: string; label: st
   );
 }
 
+/** "30m · 3 steps", when an item has them. */
+export function itemExtras(item: TodoItem): string {
+  const steps = item.subtasks?.length ?? 0;
+  return [item.minutes ? duration(item.minutes) : '', steps ? `${steps} step${steps === 1 ? '' : 's'}` : '', item.notes ? 'Notes' : ''].filter(Boolean).join(' · ');
+}
+
 function ItemRow({ item, list }: { item: TodoItem; list: TodoList }) {
-  const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState<At | null>(null);
   const toggle = () => {
     if (store.toggleItem(item.id, list.id)) ui.celebrate();
   };
+  const extras = itemExtras(item);
   return (
     <div class={`item ${item.done ? 'done' : ''}`} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
-      <EmojiBadge emoji={item.emoji} color={itemColor(item.id)} muted={item.done} />
-      {editing ? (
-        <RenameField value={item.title} label="Rename" style={{ flex: 1 }} onDone={(next) => {
-          setEditing(false);
-          if (next && next !== item.title) store.renameItem(item.id, list.id, next);
-        }} />
-      ) : (
-        <span class="ttl" onDblClick={() => setEditing(true)}>{item.title}</span>
-      )}
+      <button class="open" aria-label={`Open ${item.title}`} onClick={() => ui.set({ editor: draftFromItem(item, list.id) })}>
+        <EmojiBadge emoji={item.emoji} color={itemColor(item.id)} muted={item.done} />
+        <span class="ttl">{item.title}{extras && <small>{extras}</small>}</span>
+      </button>
       <span class="acts">
         {!item.done && <button class="iconbtn" aria-label="Add to today's plan" title="Add to today's plan" onClick={() => (store.scheduleToday(item), ui.say(`${item.title} is on today's plan`))}><IconPlan size={14} /></button>}
         <button class="iconbtn" aria-label="More" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY })}><IconMore size={14} /></button>
@@ -55,33 +59,32 @@ function ItemRow({ item, list }: { item: TodoItem; list: TodoList }) {
       <button class="checkbtn" aria-label={item.done ? `Mark ${item.title} not done` : `Finish ${item.title}`} onClick={toggle}>
         <Check state={item.done ? 'done' : undefined} ring={justDone(item)} />
       </button>
-      {menu && <ItemMenu item={item} list={list} at={menu} onClose={() => setMenu(null)} onRename={() => setEditing(true)} />}
+      {menu && <ItemMenu item={item} list={list} at={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }
 
-function ItemMenu({ item, list, at, onClose, onRename }: { item: TodoItem; list: TodoList; at: At; onClose: () => void; onRename: () => void }) {
+function ItemMenu({ item, list, at, onClose }: { item: TodoItem; list: TodoList; at: At; onClose: () => void }) {
   const act = (f: () => void) => () => (onClose(), f());
   return (
     <Menu at={at} onClose={onClose}>
       <button role="menuitem" onClick={act(() => (store.scheduleToday(item), ui.say(`${item.title} is on today's plan`)))}><IconPlan size={14} />Add to today's plan</button>
+      <button role="menuitem" onClick={act(() => ui.set({ editor: draftFromItem(item, list.id) }))}><IconEdit size={14} />Edit</button>
       <hr />
-      {PRIORITY_ORDER.map((p) => (
+      {PRIORITIES.map((p) => (
         <button role="menuitemradio" aria-checked={item.priority === p} key={p} onClick={act(() => store.setPriority(p, item.id, list.id))}>
           <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, border: p === 'none' ? '1px solid #55555a' : 'none' }} />
-          {p === 'none' ? 'To-do' : p[0].toUpperCase() + p.slice(1)}
-          {item.priority === p && <span style={{ marginLeft: 'auto', color: 'var(--hint)' }}>●</span>}
+          <span style={{ flex: 1 }}>{priorityName(p)}</span>
+          {item.priority === p && <IconCheck size={13} />}
         </button>
       ))}
       <hr />
-      <button role="menuitem" onClick={act(onRename)}><IconEdit size={14} />Rename</button>
       <button role="menuitem" class="danger" onClick={act(() => store.deleteItem(item.id, list.id))}><IconTrash size={14} />Delete</button>
     </Menu>
   );
 }
 
 const PRIORITY_PLACEHOLDER: Record<Priority, string> = { high: 'Need focus', medium: 'Not urgent', low: 'No rush', none: 'Add it to your list' };
-const PRIORITY_ORDER: Priority[] = ['high', 'medium', 'low', 'none'];
 
 function PrioritySymbol({ p }: { p: Priority }) {
   if (p === 'none') return null;
@@ -93,36 +96,13 @@ function PrioritySymbol({ p }: { p: Priority }) {
   );
 }
 
-/** The dashed "add here" slot; typing in it adds to that priority, Enter keeps it open for the next one. */
+/** The dashed "add here" slot. It opens the quick add bar on that priority. */
 function AddSlot({ list, priority }: { list: TodoList; priority: Priority }) {
-  const [editing, setEditing] = useState(false);
-  if (editing) return <AddField list={list} priority={priority} onClose={() => setEditing(false)} />;
   return (
-    <button class="slot" onClick={() => setEditing(true)}>
+    <button class="slot" onClick={() => ui.set({ quick: draftForList(list.id, priority) })}>
       <span>{PRIORITY_PLACEHOLDER[priority]}</span>
       <span class="plus"><IconPlus size={11} /></span>
     </button>
-  );
-}
-
-function AddField({ list, priority, onClose }: { list: TodoList; priority: Priority; onClose: () => void }) {
-  const [text, setText] = useState('');
-  const ref = useAutoFocus<HTMLInputElement>();
-  const add = () => {
-    if (text.trim()) store.addItem(text, priority, list.id);
-    setText('');
-  };
-  return (
-    <div class="slot editing">
-      <input value={text} ref={ref} placeholder="Type and press Enter" aria-label={`Add to ${PRIORITY_TITLE[priority].toLowerCase()}`}
-        onInput={(e) => setText((e.target as HTMLInputElement).value)}
-        onBlur={() => (add(), onClose())}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') text.trim() ? add() : onClose();
-          if (e.key === 'Escape') (e.preventDefault(), setText(''), onClose());
-        }} />
-      <span class="plus"><IconPlus size={11} /></span>
-    </div>
   );
 }
 
@@ -280,7 +260,7 @@ export function ListsScreen() {
         </div>
         <div class="listbody">
           <div class="sections">
-          {PRIORITY_ORDER.map((p) => {
+          {PRIORITIES.map((p) => {
             // Open items first, then finished ones, each oldest first (ListsView.swift).
             const these = list.items
               .filter((i) => i.priority === p && (showDone || !i.done))

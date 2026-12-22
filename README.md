@@ -23,13 +23,13 @@ The token is kept in Windows Credential Manager, never in a file.
 
 ## Using it
 
-- **Plan**: day, week and month views, with the week along the top of each day. Click a task's circle to finish it and double-click it to skip. Click the task to see its tiny steps and notes, and right-click it for more.
+- **Plan**: day, week and month views, with the week along the top of each day. Click a task's circle to finish it and double-click it to skip. Click the task to start it, skip it, reschedule it, move it to a list, or see its tiny steps and notes. Right-click it for more.
 - **Routines**: tasks that repeat on two or more days a week fold into one card each for the morning, afternoon and night, so the rest of the day is easy to find. Click a card to open it. To turn this off, use **Group routines** in Settings.
-- **To-do lists**: High, Medium, Low and To-do, with ideas for each kind of list.
-- **Focus**: pick a task, drag the ring to set 1 to 60 minutes, and choose brown, pink or white noise. **Float** keeps the timer on top of your other windows.
+- **To-do lists**: High, Medium, Low and To-do, with ideas for each kind of list. Click an item to give it a length, steps and notes, or to put it on a day.
+- **Focus**: pick a task, drag the ring to set 1 to 60 minutes, and choose brown, pink or white noise. While it runs, the ring fills up around your task and you can add a minute, pause, or turn the end-of-session alert off. **Float** keeps the timer on top of your other windows.
 - **Progress**: streaks, eight animated milestones (Spark to Full Orbit) that tint the screen as you reach them, your week, and a reflection for any day.
 - **Brain dump**: type or press **Speak**, which opens Windows voice typing (Windows + H).
-- **Quick add**: press Ctrl + Alt + Space anywhere in Windows. You can change the shortcut in Settings.
+- **Quick add**: press Ctrl + N in Orbit, or click any dashed slot, then type or press **Speak**. **•••** opens the full page. Press Ctrl + Alt + Space to add from anywhere in Windows. You can change the shortcut in Settings.
 - **Tray**: Orbit keeps running in the tray when you close the window, so reminders and the focus timer keep working. Click the tray icon for today's tasks. To make the close button quit instead, turn this off in Settings.
 - **Keys**: Ctrl + N new task, Ctrl + F search, D / W / M day, week or month, T today, and the arrow keys to move.
 

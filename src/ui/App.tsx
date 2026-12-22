@@ -2,17 +2,18 @@
 // Every screen uses the same shell, as in the week view mockup.
 import { useEffect, useState } from 'preact/hooks';
 import { closeSelf, minimizeSelf, onMaximized, toggleMaximizeSelf } from '../bridge';
-import { dialText, focus, NOISE_LABEL } from '../focus';
+import { clockText, elapsed, focus, NOISE_LABEL } from '../focus';
 import { duration } from '../model/day';
 import { store } from '../model/store';
 import { reachedMilestone } from '../model/types';
 import { engine } from '../sync/engine';
 import { finishFocusTask, open } from '../shell';
 import { pendingProposals } from '../sync/proposals';
-import { Check, Confetti, Dial, OrbitLogo, StreakBadges } from './art';
+import { Check, Confetti, Dial, FocusRing, focusFace, OrbitLogo, StreakBadges } from './art';
 import { IconCheck, IconCloud, IconFocus, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin, WinRestore } from './icons';
 import { ui, useEscape, useSubscribe, type Screen } from './state';
 import { PlanScreen } from './plan/PlanScreen';
+import { QuickBar } from './plan/QuickBar';
 import { TaskDetail } from './plan/TaskDetail';
 import { TaskEditor } from './plan/TaskEditor';
 import { TaskMenu } from './plan/TaskMenu';
@@ -70,15 +71,16 @@ function FocusCard() {
   useSubscribe(focus, store);
   const s = focus.state();
   const active = s.phase === 'running' || s.phase === 'paused';
-  const [value, unit] = dialText(s.phase, s.minutes, s.remaining);
-  const noise = s.noise === 'off' ? '' : `${NOISE_LABEL[s.noise]} noise on`;
-  const subtitle = s.phase === 'finished' ? 'Session done ✨' : s.phase === 'paused' ? 'Paused' : active ? noise || `${value} ${unit === 'SECONDS' ? 'sec' : 'min'} left` : duration(s.minutes);
+  const noise = s.noise === 'off' ? '' : `${NOISE_LABEL[s.noise]} noise`;
+  const subtitle = s.phase === 'finished' ? 'Session done ✨' : s.phase === 'paused' ? `Paused, ${clockText(s.remaining)} left` : active ? [`${clockText(s.remaining)} left`, noise].filter(Boolean).join(' · ') : duration(s.minutes);
   const task = s.taskId ? store.task(s.taskId) : undefined;
   const canFinish = task && s.taskKey && s.phase !== 'idle' && store.statusOf(task, s.taskKey) !== 'done';
   return (
     <section aria-label="Focus" class="card" style={{ padding: '12px 14px 12px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
       <button style={{ border: 'none', background: 'transparent', padding: 0, display: 'flex' }} aria-label="Open Focus" onClick={() => ui.set({ screen: 'focus' })}>
-        <Dial size={86} fraction={focus.dialFraction()} value={value} unit={unit === 'SECONDS' ? 'SEC' : 'MIN'} glow={s.phase === 'running'} />
+        {s.phase === 'idle'
+          ? <Dial size={86} fraction={s.minutes / 60} value={String(s.minutes)} unit="MIN" glow={false} />
+          : <FocusRing size={86} fraction={elapsed(s.sessionTotal, s.remaining)} resting={s.phase === 'paused'} {...focusFace(s)} />}
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div class="cap">Focus</div>
@@ -231,7 +233,8 @@ export function App() {
         {aside}
       </div>
       {ui.detail && <TaskDetail key={ui.detail.id + ui.detail.key} request={ui.detail} />}
-      {ui.editor && <TaskEditor request={ui.editor} />}
+      {ui.quick && <QuickBar start={ui.quick} />}
+      {ui.editor && <TaskEditor start={ui.editor} />}
       {ui.reflect && <ReflectionDialog key={ui.reflect} day={ui.reflect} />}
       {ui.brainDump && <BrainDump />}
       {ui.menu && <TaskMenu request={ui.menu} />}

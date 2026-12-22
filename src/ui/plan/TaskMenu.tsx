@@ -1,6 +1,7 @@
 // The right-click menu for a task: done, skip, focus, edit, move, delete (contextMenu in DayView.swift).
 import { useState } from 'preact/hooks';
 import { dateFromKey, isToday, timeString } from '../../model/day';
+import { draftFromTask } from '../../model/draft';
 import { store } from '../../model/store';
 import { IconCheck, IconEdit, IconFocus, IconSkip, IconTomorrow, IconTrash } from '../icons';
 import { Menu } from '../menu';
@@ -24,7 +25,7 @@ export function TaskMenu({ request }: { request: MenuRequest }) {
       <button role="menuitem" onClick={act(() => store.toggleSkip(task, key))}><IconSkip size={14} />{status === 'skipped' ? 'Unskip' : 'Skip'}</button>
       <button role="menuitem" onClick={act(() => goFocus(task, key))}><IconFocus size={14} />Focus on this</button>
       <hr />
-      <button role="menuitem" onClick={act(() => ui.set({ editor: { task, day: key } }))}><IconEdit size={14} />Edit</button>
+      <button role="menuitem" onClick={act(() => ui.set({ editor: draftFromTask(task, key) }))}><IconEdit size={14} />Edit</button>
       <button role="menuitem" onClick={act(() => (store.moveToTomorrow(task, key), ui.say(isToday(dateFromKey(key)) ? 'Moved to tomorrow' : 'Moved to the next day')))}><IconTomorrow size={14} />Move to tomorrow</button>
       <hr />
       <button role="menuitem" class="danger" onClick={() => setConfirmDelete(true)}><IconTrash size={14} />Delete</button>
