@@ -1,7 +1,8 @@
 // What the main window is showing: which screen, which day, and any open dialog or menu.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Spot } from '../model/arrange';
 import type { EntryDraft } from '../model/draft';
+import type { EventRequest } from './plan/Events';
 import type { PlanTask } from '../model/types';
 
 export type Screen = 'plan' | 'lists' | 'focus' | 'progress' | 'settings';
@@ -40,6 +41,8 @@ class UIState {
   quick: EntryDraft | null = null;
   brainDump = false;
   menu: MenuRequest | null = null;
+  /** The menu of a calendar event. */
+  event: EventRequest | null = null;
   detail: DetailRequest | null = null;
   retime: RetimeRequest | null = null;
   /** Sorting out what's left from earlier days. */
@@ -59,7 +62,7 @@ class UIState {
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'retime' | 'leftovers' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'retime' | 'event' | 'leftovers' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
   }
@@ -92,7 +95,8 @@ export const ui = new UIState();
 export function useSubscribe(...sources: { subscribe(l: () => void): () => void }[]) {
   const [, setN] = useState(0);
   const bump = () => setN((n) => n + 1);
-  useEffect(() => {
+  // Before the browser paints: something may load while the first frame is still on its way.
+  useLayoutEffect(() => {
     const offs = sources.map((s) => s.subscribe(bump));
     return () => offs.forEach((off) => off());
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -39,6 +39,7 @@ const DATA_FILES: &[&str] = &[
     "sync-state.json",
     "device.json",
     "reminders-fired.json",
+    "calendars.json",
 ];
 
 fn data_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
@@ -200,6 +201,42 @@ fn open_link(url: String) -> Result<(), String> {
         return Err("Orbit only opens https links".into());
     }
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// A published calendar is text, and a big one is a few megabytes.
+const CALENDAR_LIMIT: u64 = 20 * 1024 * 1024;
+
+fn get_calendar(url: &str) -> Result<String, String> {
+    if !url.starts_with("https://") {
+        return Err("Calendar addresses start with https://".into());
+    }
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    let agent = ureq::Agent::config_builder()
+        .https_only(true)
+        .timeout_global(Some(Duration::from_secs(30)))
+        .tls_config(tls)
+        .build()
+        .new_agent();
+    agent
+        .get(url)
+        .header("User-Agent", "Orbit for Windows")
+        .header("Accept", "text/calendar, text/plain, */*")
+        .call()
+        .and_then(|mut r| r.body_mut().with_config().limit(CALENDAR_LIMIT).lossy_utf8(true).read_to_string())
+        // The address is a secret, so it stays out of the message.
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(code) => format!("status {code}"),
+            _ => "unreachable".into(),
+        })
+}
+
+/// Runs off the main thread, so a slow calendar never holds up the window.
+#[tauri::command(async)]
+fn fetch_calendar(url: String) -> Result<String, String> {
+    get_calendar(&url)
 }
 
 #[tauri::command]
@@ -560,6 +597,7 @@ pub fn run() {
             gemini_key_delete,
             device_name,
             open_link,
+            fetch_calendar,
             set_tray_tooltip,
             set_app_icon,
             quit_app,

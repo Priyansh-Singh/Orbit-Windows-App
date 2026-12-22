@@ -183,6 +183,16 @@ export async function setTrayTooltip(text: string): Promise<void> {
   if (isTauri) await invoke('set_tray_tooltip', { text }).catch(() => {});
 }
 
+// MARK: Calendars other apps publish
+
+/** The text at a calendar's address. Windows fetches it: a web page isn't allowed to read other sites. */
+export async function fetchCalendar(url: string): Promise<string> {
+  if (isTauri) return invoke<string>('fetch_calendar', { url });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  return res.text();
+}
+
 // MARK: Events between Orbit's windows
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('orbit') : undefined;

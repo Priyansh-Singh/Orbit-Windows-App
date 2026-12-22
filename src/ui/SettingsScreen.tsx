@@ -1,6 +1,7 @@
 // Settings, in the same boxed panel as every other screen.
 import { useEffect, useState } from 'preact/hooks';
 import { appVersion, isLaunchAtLogin, openUrl, setCloseToTray, setLaunchAtLogin } from '../bridge';
+import { calendars } from '../calendars';
 import { focus, NOISE_KINDS, NOISE_LABEL } from '../focus';
 import { gemini } from '../gemini';
 import { APP_ICONS, FONTS, playDone, SOUNDS, THEMES } from '../look';
@@ -8,6 +9,7 @@ import { store } from '../model/store';
 import type { AppSettings } from '../model/types';
 import { quickAddShortcut, registerQuickAdd } from '../shell';
 import { engine } from '../sync/engine';
+import { CalendarGroup } from './CalendarSettings';
 import { setNoise } from './FocusScreen';
 import { GeminiConnect } from './GeminiSetup';
 import { GitHubConnect } from './GitHubConnect';
@@ -172,6 +174,7 @@ export function SettingsScreen() {
 
           <LookGroup />
           <SyncGroup />
+          <CalendarGroup />
           <GeminiGroup />
 
           <div class="sgroup">
@@ -254,6 +257,7 @@ export function SettingsScreen() {
             focus.detach();
             await engine.disconnect();
             await gemini.turnOff();
+            await calendars.forgetAll();
             await store.resetEverything();
             ui.set({ screen: 'plan', planMode: 'day', cursor: new Date(), listId: null });
           }} />

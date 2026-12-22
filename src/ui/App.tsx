@@ -16,6 +16,7 @@ import { PlanScreen } from './plan/PlanScreen';
 import { QuickBar } from './plan/QuickBar';
 import { TaskDetail } from './plan/TaskDetail';
 import { TaskEditor } from './plan/TaskEditor';
+import { EventMenu } from './plan/Events';
 import { RetimeMenu, TaskMenu } from './plan/TaskMenu';
 import { LeftoversDialog } from './plan/Leftovers';
 import { BrainDump } from './plan/BrainDump';
@@ -240,6 +241,7 @@ export function App() {
       {ui.brainDump && <BrainDump />}
       {ui.leftovers && <LeftoversDialog />}
       {ui.menu && <TaskMenu request={ui.menu} />}
+      {ui.event && <EventMenu request={ui.event} />}
       {ui.retime && <RetimeMenu request={ui.retime} />}
       <Trophy />
       <Confetti burst={ui.burst} />

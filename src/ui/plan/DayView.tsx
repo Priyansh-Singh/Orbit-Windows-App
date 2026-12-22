@@ -6,12 +6,15 @@ import { isOpen, routineLine, routineState, ROUTINE_TITLE, splitRoutine, toggleO
 import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
+import { calendars } from '../../calendars';
 import { focus } from '../../focus';
+import type { DayEvent } from '../../model/calendar';
 import { Check, EmojiBadge } from '../art';
 import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { finish, matches, openDetail, openMenu } from './common';
 import { grab, nudge } from './drag';
+import { EventCard, eventsFor, mix } from './Events';
 import { LeftoversCard } from './Leftovers';
 
 export const TOD_PLACEHOLDER: Record<TimeOfDay, string> = {
@@ -119,7 +122,7 @@ function Routine({ tod, tasks, dateKey, upNext }: { tod: TimeOfDay; tasks: PlanT
   );
 }
 
-function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; date: Date; upNext?: string }) {
+function Section({ tod, all, visible, events, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; events: DayEvent[]; date: Date; upNext?: string }) {
   const [open, setOpen] = useState(true);
   const key = dayKey(date);
   // While searching, matching tasks are never hidden inside a routine.
@@ -135,7 +138,7 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
       {open && (
         <>
           {routine.length > 0 && <Routine tod={tod} tasks={routine} dateKey={key} upNext={upNext} />}
-          {rest.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
+          {mix(rest, events, (t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />, (e) => <EventCard key={e.event.id} event={e} dateKey={key} />)}
           <button class="slot" onClick={() => ui.set({ quick: draftForDay(key, tod) })}>
             <span>{TOD_PLACEHOLDER[tod]}</span>
             <span class="plus"><IconPlus size={11} /></span>
@@ -196,8 +199,9 @@ function progressText(done: number, skipped: number, total: number): string {
 }
 
 export function DayView({ date }: { date: Date }) {
-  useSubscribe(store, focus);
+  useSubscribe(store, focus, calendars);
   const key = dayKey(date);
+  const events = eventsFor(date, ui.search);
   const all = store.tasksOn(date).filter((t) => matches(t, ui.search));
   const p = store.dayProgress(date);
   const upNext = isToday(date) ? store.upNextId(date) : undefined;
@@ -214,14 +218,14 @@ export function DayView({ date }: { date: Date }) {
           <span>{progressText(p.done, p.skipped, p.total)}</span>
         </div>
       )}
-      {ui.search.trim() && !all.length ? (
+      {ui.search.trim() && !all.length && !events.length ? (
         <div class="empty"><div class="serif">Nothing matches</div></div>
       ) : (
         <div class="sections">
           {TIMES_OF_DAY.map((tod) => {
             const inSection = all.filter((t) => t.timeOfDay === tod);
             const visible = store.settings.showCompleted ? inSection : inSection.filter((t) => !store.statusOf(t, key));
-            return <Section key={`${key}-${tod}`} tod={tod} all={inSection} visible={visible} date={date} upNext={upNext} />;
+            return <Section key={`${key}-${tod}`} tod={tod} all={inSection} visible={visible} events={events.filter((e) => e.timeOfDay === tod)} date={date} upNext={upNext} />;
           })}
         </div>
       )}

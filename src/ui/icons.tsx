@@ -48,6 +48,8 @@ export const IconAlarm = (p: P) => <S {...p}><circle cx="12" cy="13" r="7.5" /><
 export const IconUp = (p: P) => <S {...p} stroke={2.4}><path d="M12 19V5M6 11l6-6 6 6" /></S>;
 export const IconVoice = (p: P) => <S {...p} stroke={2.4}><path d="M4 10.5v3M8 7v10M12 4v16M16 8v8M20 10.5v3" /></S>;
 export const IconMic = (p: P) => <S {...p}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></S>;
+export const IconPhoto = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="8.5" cy="9.5" r="1.6" /><path d="M4 17l5-4.5 3.5 3L16 12l4.5 4" /></S>;
+export const IconCalendar = (p: P) => <S {...p}><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 2.8V7M16 2.8V7" /></S>;
 export const IconEye = (p: P) => <S {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></S>;
 export const IconBell = (p: P) => <S {...p}><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" /></S>;
 export const IconShare = (p: P) => <S {...p}><path d="M12 15V4M8 7.5L12 3.5l4 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7" /></S>;

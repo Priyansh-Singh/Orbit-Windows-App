@@ -5,11 +5,13 @@ import { store } from '../../model/store';
 import { pastel } from '../art';
 import { TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
+import { calendars } from '../../calendars';
 import { matches } from './common';
 import { grab } from './drag';
+import { eventsFor } from './Events';
 
 export function MonthView({ date }: { date: Date }) {
-  useSubscribe(store);
+  useSubscribe(store, calendars);
   const first = new Date(date.getFullYear(), date.getMonth(), 1, 12);
   const gridStart = startOfWeek(first, firstWeekday());
   const weeks = Math.ceil((Math.round((first.getTime() - gridStart.getTime()) / 86_400_000) + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7);
@@ -25,16 +27,19 @@ export function MonthView({ date }: { date: Date }) {
           const p = store.dayProgress(d);
           const out = d.getMonth() !== date.getMonth();
           const { routines, rest } = store.settings.groupRoutines && !ui.search.trim() ? groupDay(tasks) : { routines: [], rest: tasks };
-          const shown = rest.slice(0, 3);
-          const hidden = rest.length - shown.length;
+          const events = eventsFor(d, ui.search);
+          const shownEvents = events.slice(0, rest.length ? 2 : 3);
+          const shown = rest.slice(0, 3 - shownEvents.length);
+          const hidden = rest.length - shown.length + events.length - shownEvents.length;
           const settled = routines.every((r) => routineState(r.tasks, (t) => store.statusOf(t, key)).finished);
           return (
             <button key={key} class={`mocell ${out ? 'out' : ''} ${isToday(d) ? 'today' : ''}`} data-dropday={key} onClick={() => ui.set({ planMode: 'day', cursor: d })}
-              aria-label={`${d.toDateString()}, ${tasks.length} tasks`}>
+              aria-label={`${d.toDateString()}, ${tasks.length} tasks${events.length ? `, ${events.length} calendar event${events.length === 1 ? '' : 's'}` : ''}`}>
               <span class="n">
                 <b style={{ fontWeight: 400 }}>{d.getDate()}</b>
                 {p.total > 0 && p.done + p.skipped === p.total && <span style={{ fontFamily: 'var(--sans)', fontSize: 10.5, color: 'var(--ok)' }}>All done</span>}
               </span>
+              {shownEvents.map((e) => <span key={e.event.id} class="mt ev" style={{ '--ev': pastel(calendars.source(e.event.calendarId)?.color ?? 9) }}>{e.event.title}</span>)}
               {shown.map((t) => (
                 <span key={t.id} class={`mt ${store.statusOf(t, key) === 'done' ? 'done' : ''}`} onPointerDown={(e) => (e.stopPropagation(), grab(e, t, key))}>
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: pastel(t.color), flex: 'none' }} />

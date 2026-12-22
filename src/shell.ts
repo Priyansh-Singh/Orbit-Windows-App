@@ -3,6 +3,7 @@
 import { emit, isTauri, listen, notify, openWindow, quitApp, setCloseToTray, setQuickAddShortcut, setTrayTooltip, showMain } from './bridge';
 import { focus } from './focus';
 import { gemini } from './gemini';
+import { calendars } from './calendars';
 import { applyLook, playDone } from './look';
 import { parseBrainDump } from './model/brainDump';
 import { addDays, dateFromKey, dayKey, isToday } from './model/day';
@@ -259,6 +260,7 @@ export async function startMain() {
 export async function startServices() {
   await engine.attach(store).catch((e) => console.error('sync', e));
   void new Reminders(store).start();
+  void calendars.load();
 
   store.subscribe(() => (broadcastState(), updateTray()));
   engine.subscribe(broadcastState);

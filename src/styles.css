@@ -804,3 +804,26 @@ html:not([data-window="main"]) body { padding: 0; }
 .iconpick button:hover { background: var(--hover); }
 .iconpick button.on { background: var(--chip-selected); color: var(--fg); font-weight: 600; }
 .iconpick img { display: block; border-radius: 12px; }
+.photo { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); }
+.photo img { width: 64px; height: 48px; object-fit: cover; border-radius: 7px; flex: none; }
+.photo .hintline { flex: 1; }
+/* Calendar events: flat, with their calendar's colour down the side, so they read as "there" and not "to do". */
+.event { --ev: rgb(203,198,214); display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 14px 4px 13px; border: none; border-radius: 5px 14px 14px 5px; box-shadow: inset 4px 0 0 var(--ev); background: color-mix(in srgb, var(--ev) 13%, transparent); color: var(--text-3); text-align: left; }
+.event:hover { background: color-mix(in srgb, var(--ev) 22%, transparent); }
+.event .tt { flex: 1; min-width: 0; }
+.event b { display: block; color: var(--fg); font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event small { display: block; color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event.over { opacity: .62; }
+.evblk, .evchip { min-height: 0; border-radius: 4px 9px 9px 4px; box-shadow: inset 3px 0 0 var(--ev); padding: 2px 6px 2px 9px; }
+.evblk { position: absolute; z-index: 1; align-items: flex-start; overflow: hidden; background: color-mix(in srgb, var(--ev) 20%, var(--panel)); }
+.evblk:hover { background: color-mix(in srgb, var(--ev) 30%, var(--panel)); z-index: 3; }
+.evchip { height: 24px; }
+.evblk b, .evchip b { font-size: 12px; line-height: 20px; }
+.evblk small { font-size: 11px; }
+.mocell .mt.ev { display: block; padding-left: 8px; box-shadow: inset 3px 0 0 var(--ev); border-radius: 2px; }
+.menunote { padding: 0 12px 6px; font-size: 12px; color: var(--text-3); max-width: 260px; }
+.caldot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.how { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+html[data-theme='light'] .event { background: color-mix(in srgb, var(--ev) 32%, transparent); }
+html[data-theme='light'] .event:hover { background: color-mix(in srgb, var(--ev) 48%, transparent); }
+html[data-theme='light'] .evblk { background: color-mix(in srgb, var(--ev) 38%, var(--panel)); }
