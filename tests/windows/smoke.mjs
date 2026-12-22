@@ -145,7 +145,7 @@ const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const minuteNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
-function seed({ timed = [], routine = false, settings = {}, milestones = [1] } = {}) {
+function seed({ timed = [], routine = false, settings = {}, milestones = [1], tips = [] } = {}) {
   rmSync(DATA, { recursive: true, force: true });
   mkdirSync(DATA, { recursive: true });
   const now = new Date();
@@ -158,7 +158,7 @@ function seed({ timed = [], routine = false, settings = {}, milestones = [1] } =
     ...timed.map(([title, startMinute], i) => task(3 + i, title, '🗓️', { startMinute: Math.min(1439, startMinute), timeOfDay: 'evening' })),
   ];
   writeFileSync(join(DATA, 'orbit-data.json'), JSON.stringify({
-    userName: 'Sam', onboarded: true, tasks, activeDays: [today], unlockedMilestones: milestones, bestStreak: 1, dismissedTips: [],
+    userName: 'Sam', onboarded: true, tasks, activeDays: [today], unlockedMilestones: milestones, bestStreak: 1, dismissedTips: tips,
     settings: { leadMinutes: 10, eveningCheckIn: false, closeToTray: true, quickAddShortcut: 'CommandOrControl+Alt+Space', ...settings },
   }));
 }
@@ -335,14 +335,17 @@ const run = {
 
   async routines() {
     console.log('\nRoutines and milestones');
-    seed({ routine: true, milestones: [1, 3, 7, 14, 30, 60] });
+    seed({ routine: true, milestones: [1, 3, 7, 14, 30, 60], tips: ['reminders', 'braindump', 'focus', 'mood'] });
     await ready();
     await check('Repeating tasks fold into a morning routine that opens and remembers it', async () => {
       const folded = await see('Orbit', /^Morning routine, 3 tasks/);
-      if (named(await things('Orbit'), 'Open Shower')) throw new Error('Shower is still in the open');
+      // The list can run past the bottom of the window, so look for its tasks anywhere on the page.
+      const listed = async () => (await things('Orbit')).some((t) => t.name === 'Open Shower');
+      if (await listed()) throw new Error('Shower is still in the open');
       await screenshot('routine-folded');
       await desk('click', { x: folded.x, y: folded.y });
-      await see('Orbit', 'Open Shower');
+      await until('the routine never opened', listed);
+      await sleep(400);
       await screenshot('routine-open');
       await until('not saved to disk', () => saved().settings.openRoutines === 'morning');
     });
