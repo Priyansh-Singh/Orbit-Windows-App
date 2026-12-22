@@ -38,7 +38,7 @@ export function Welcome({ replay = false }: { replay?: boolean }) {
 
   return (
     <div class="body" style={{ alignItems: 'center', justifyContent: 'center' }}>
-      <div class="panel intro" role="region" aria-label="Welcome to Orbit">
+      <div class="panel intro night" role="region" aria-label="Welcome to Orbit">
         <div class="introbar">
           {at !== 0 ? <button class="iconbtn" aria-label="Back" onClick={back}><IconLeft size={16} /></button> : <span style={{ width: 28 }} />}
           <span class="dots" aria-hidden="true">{step !== 'restore' && ORDER.map((s, i) => <i key={s} class={i === at ? 'on' : i < at ? 'past' : ''} />)}</span>

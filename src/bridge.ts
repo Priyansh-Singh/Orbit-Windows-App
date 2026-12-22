@@ -92,6 +92,11 @@ export async function openWindow(kind: Exclude<WindowKind, 'main'>, params: Reco
   window.dispatchEvent(new CustomEvent('orbit-preview-window', { detail: { kind, query } }));
 }
 
+/** The icon in the title bar, the taskbar and the tray. The file on disk keeps its own. */
+export async function setAppIcon(name: string): Promise<void> {
+  if (isTauri) return invoke('set_app_icon', { name });
+}
+
 export async function showMain(): Promise<void> {
   if (isTauri) return invoke('show_main');
   window.focus();

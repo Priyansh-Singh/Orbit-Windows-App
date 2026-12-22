@@ -88,15 +88,15 @@ function FocusCard() {
         <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{s.label || 'Focus time'}</div>
         <div style={{ marginTop: 2, fontSize: 11, color: 'var(--text-3)' }}>{subtitle}</div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-          <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label={s.phase === 'running' ? 'Pause focus' : 'Start focus'} onClick={() => focus.toggle()}>
+          <button class="btn icon" style={{ width: 32, height: 32, background: 'var(--card)' }} aria-label={s.phase === 'running' ? 'Pause focus' : 'Start focus'} onClick={() => focus.toggle()}>
             {s.phase === 'running' ? <IconPause size={14} /> : <IconPlay size={12} />}
           </button>
           {canFinish ? (
-            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Finish task" title={`Mark "${task.title}" done`} onClick={() => finishFocusTask()}>
+            <button class="btn icon" style={{ width: 32, height: 32, background: 'var(--card)' }} aria-label="Finish task" title={`Mark "${task.title}" done`} onClick={() => finishFocusTask()}>
               <IconCheck size={14} />
             </button>
           ) : (
-            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Open the focus window" title="Keep the timer on top of your other windows" onClick={() => void open('mini')}>
+            <button class="btn icon" style={{ width: 32, height: 32, background: 'var(--card)' }} aria-label="Open the focus window" title="Keep the timer on top of your other windows" onClick={() => void open('mini')}>
               <IconMini size={14} />
             </button>
           )}
@@ -129,7 +129,7 @@ function InboxCard() {
           }
         }} />
       {shown.map((item) => (
-        <button key={item.id} class="step" style={{ height: 28, padding: '0 6px', color: item.done ? 'var(--text-3)' : '#fff' }} onClick={() => store.toggleItem(item.id, list.id)}>
+        <button key={item.id} class="step" style={{ height: 28, padding: '0 6px', color: item.done ? 'var(--text-3)' : 'var(--fg)' }} onClick={() => store.toggleItem(item.id, list.id)}>
           <Check small state={item.done ? 'done' : undefined} ring={justDone(item)} />
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: item.done ? 'line-through' : 'none' }}>{item.title}</span>
         </button>
@@ -174,7 +174,7 @@ function TrophyDialog({ m }: { m: NonNullable<typeof store.pendingTrophy> }) {
   useEscape(() => store.dismissTrophy());
   return (
     <div class="scrim" onClick={() => store.dismissTrophy()}>
-      <div class="dialog rise" style={{ width: 360, alignItems: 'center', padding: '28px 24px 20px', gap: 10, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+      <div class="dialog rise night" style={{ width: 360, alignItems: 'center', padding: '28px 24px 20px', gap: 10, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
         <StreakIcon icon={m.palette} size={230} play={m.days} />
         <div class="cap">Trophy unlocked</div>
         <div class="serif" style={{ fontSize: 26 }}>{m.name}</div>
@@ -230,7 +230,7 @@ export function App() {
       <TitleBar />
       <div class="body">
         <Nav />
-        <main class="panel">{main}</main>
+        <main class={`panel ${ui.screen === 'progress' ? 'night' : ''}`}>{main}</main>
         {aside}
       </div>
       {ui.detail && <TaskDetail key={ui.detail.id + ui.detail.key} request={ui.detail} />}
@@ -244,7 +244,7 @@ export function App() {
       <Trophy />
       <Confetti burst={ui.burst} />
       {ui.toast && (
-        <div class="rise" role="status" style={{ position: 'fixed', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 70, padding: '9px 14px', borderRadius: 10, background: '#1c1c1e', border: '1px solid #343438', fontSize: 12.5, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
+        <div class="rise" role="status" style={{ position: 'fixed', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 70, padding: '9px 14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--line-strong)', fontSize: 12.5, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
           {ui.toast}
         </div>
       )}

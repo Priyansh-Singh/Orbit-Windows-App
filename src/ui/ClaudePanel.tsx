@@ -31,7 +31,7 @@ export function ClaudePanel({ proposals }: { proposals: Proposal[] }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>{when}</div>
-                  {flag && <div style={{ fontSize: 11, color: '#f2c9d0', marginTop: 3 }}>{flag.reason}</div>}
+                  {flag && <div style={{ fontSize: 11, color: 'var(--error)', marginTop: 3 }}>{flag.reason}</div>}
                 </div>
                 <button class="iconbtn" aria-label={`Add ${t.title}`} onClick={() => add(p, [t.id])}><IconCheck size={14} /></button>
                 <button class="iconbtn" aria-label={`Dismiss ${t.title}`} onClick={() => dismiss(p, [t.id])}><IconX size={13} /></button>

@@ -13,6 +13,7 @@ use std::{
 };
 
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
@@ -205,6 +206,36 @@ fn open_link(url: String) -> Result<(), String> {
 fn set_tray_tooltip(app: AppHandle, text: String) -> Result<(), String> {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         tray.set_tooltip(Some(text)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// The icons to choose from in Settings, by the name the page uses.
+fn app_icon(name: &str) -> Option<&'static [u8]> {
+    Some(match name {
+        "full-orbit" => include_bytes!("../../src/appicons/full-orbit.png"),
+        "spark" => include_bytes!("../../src/appicons/spark.png"),
+        "ember" => include_bytes!("../../src/appicons/ember.png"),
+        "moonrise" => include_bytes!("../../src/appicons/moonrise.png"),
+        "comet" => include_bytes!("../../src/appicons/comet.png"),
+        "nebula" => include_bytes!("../../src/appicons/nebula.png"),
+        "aurora" => include_bytes!("../../src/appicons/aurora.png"),
+        "supernova" => include_bytes!("../../src/appicons/supernova.png"),
+        "classic" => include_bytes!("../../src/appicons/classic.png"),
+        _ => return None,
+    })
+}
+
+/// Changes the icon of the window, and so of the taskbar, and of the tray.
+#[tauri::command]
+fn set_app_icon(app: AppHandle, name: String) -> Result<(), String> {
+    let bytes = app_icon(&name).ok_or_else(|| format!("Orbit has no icon called {name}"))?;
+    let icon = Image::from_bytes(bytes).map_err(|e| e.to_string())?;
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_icon(icon.clone()).map_err(|e| e.to_string())?;
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        tray.set_icon(Some(icon)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -530,6 +561,7 @@ pub fn run() {
             device_name,
             open_link,
             set_tray_tooltip,
+            set_app_icon,
             quit_app,
             set_close_to_tray,
             start_voice_typing,

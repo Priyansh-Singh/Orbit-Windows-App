@@ -32,6 +32,10 @@ export const PRIORITIES: Priority[] = ['high', 'medium', 'none', 'low'];
 export const PRIORITY_TITLE: Record<Priority, string> = { high: 'HIGH', medium: 'MEDIUM', low: 'LOW', none: 'TO-DO' };
 export const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, none: 2, low: 3 };
 
+/** A colour is one of the ten pastels (0 to 9), or any other colour as 0x1000000 + its RGB value. */
+export const CUSTOM_COLOR = 0x1000000;
+export const customColor = (hex: string) => CUSTOM_COLOR + parseInt(hex.replace('#', ''), 16);
+
 export type TaskStatus = 'done' | 'skipped';
 
 export interface Subtask {
@@ -125,6 +129,11 @@ export interface AppSettings {
   noise: 'off' | 'brown' | 'pink' | 'white';
   /** Whether Windows tells you when a focus session is over. */
   focusAlarm: boolean;
+  theme: 'dark' | 'light' | 'auto';
+  font: 'orbit' | 'lexend' | 'dyslexic';
+  /** Played when something is finished. */
+  doneSound: 'off' | 'chime' | 'pop' | 'sparkle';
+  appIcon: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -143,6 +152,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quickAddShortcut: 'CommandOrControl+Alt+Space',
   noise: 'off',
   focusAlarm: true,
+  theme: 'dark',
+  font: 'orbit',
+  doneSound: 'chime',
+  appIcon: 'full-orbit',
 };
 
 export interface AppData {

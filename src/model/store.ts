@@ -34,6 +34,8 @@ export class AppStore {
   /** The task that was just finished, for the check-off animation. */
   justDone: { id: string; key: string; at: number } | null = null;
   onLocalChange?: () => void;
+  /** Called when a task or a list item is finished. */
+  onDone?: () => void;
   private listeners = new Set<Listener>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private loaded = false;
@@ -184,6 +186,7 @@ export class AppStore {
     });
     if (becomesDone) {
       this.justDone = { id: task.id, key, at: Date.now() };
+      this.onDone?.();
       this.registerActivity(dateFromKey(key));
     }
     return becomesDone;
@@ -410,6 +413,7 @@ export class AppStore {
       becameDone = item.done;
       d.totalCompleted = Math.max(0, d.totalCompleted + (becameDone ? 1 : -1));
     });
+    if (becameDone) this.onDone?.();
     if (becameDone) this.registerActivity(new Date());
     return becameDone;
   }

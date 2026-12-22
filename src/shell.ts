@@ -3,6 +3,7 @@
 import { emit, isTauri, listen, notify, openWindow, quitApp, setCloseToTray, setQuickAddShortcut, setTrayTooltip, showMain } from './bridge';
 import { focus } from './focus';
 import { gemini } from './gemini';
+import { applyLook, playDone } from './look';
 import { parseBrainDump } from './model/brainDump';
 import { addDays, dateFromKey, dayKey, isToday } from './model/day';
 import { store } from './model/store';
@@ -240,6 +241,9 @@ function wentToTray() {
 /** Loads what's needed to draw the window. The rest starts in `startServices`, so nothing there can keep it blank. */
 export async function startMain() {
   await store.load();
+  applyLook(store.settings, true);
+  store.subscribe(() => applyLook(store.settings, true));
+  store.onDone = () => playDone(store.settings.doneSound);
   void gemini.load();
   focus.onFocused = (minutes) => store.addFocus(minutes);
   focus.onFinished = () => ui.celebrate();

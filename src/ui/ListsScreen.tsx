@@ -1,6 +1,6 @@
 // To-do lists: the lists on the left of the panel, the chosen list by priority on the right.
 import { useRef, useState } from 'preact/hooks';
-import { EMOJI_CHOICES, LIST_TEMPLATES, listSuggestions } from '../model/catalog';
+import { LIST_TEMPLATES, listSuggestions } from '../model/catalog';
 import { duration } from '../model/day';
 import { draftForList, draftFromItem } from '../model/draft';
 import { store } from '../model/store';
@@ -9,6 +9,7 @@ import { Check, EmojiBadge, itemColor, PlannerOrb } from './art';
 import { IconCheck, IconDown, IconEdit, IconMore, IconPlan, IconPlus, IconRefresh, IconTrash, IconX } from './icons';
 import { Confirm, Dialog, Menu, under, type At } from './menu';
 import { PRIORITIES, priorityName } from './plan/TaskEditor';
+import { EmojiPicker } from './EmojiPicker';
 import { ui, useAutoFocus, useSubscribe } from './state';
 
 /** The ring plays only right after an item is ticked, not every time the list is shown. */
@@ -143,9 +144,7 @@ function NewListDialog({ onClose }: { onClose: (id?: string) => void }) {
             <span class="btn" style={{ width: 40, height: 36, fontSize: 18, padding: 0 }}>{emoji}</span>
             <input class="field" style={{ flex: 1, height: 36 }} placeholder="List name" value={name} ref={ref} onInput={(e) => setName((e.target as HTMLInputElement).value)} aria-label="List name" />
           </div>
-          <div class="emojigrid">
-            {EMOJI_CHOICES.slice(0, 28).map((e) => <button type="button" key={e} class={e === emoji ? 'on' : ''} onClick={() => setEmoji(e)}>{e}</button>)}
-          </div>
+          <EmojiPicker value={emoji} onPick={setEmoji} />
           <div>
             <div class="label">Start from</div>
             <div class="sugg">
@@ -171,9 +170,7 @@ function ListHeaderMenu({ list, at, onClose, onRename, onDelete }: { list: TodoL
   return (
     <Menu at={at} onClose={onClose} width={emoji ? 290 : undefined}>
       {emoji ? (
-        <div class="emojigrid" style={{ gridTemplateColumns: 'repeat(8, 1fr)', maxHeight: 320, overflowY: 'auto' }}>
-          {EMOJI_CHOICES.map((e) => <button key={e} class={e === list.emoji ? 'on' : ''} style={{ height: 30, justifyContent: 'center', padding: 0 }} onClick={act(() => store.setListEmoji(list.id, e))}>{e}</button>)}
-        </div>
+        <div style={{ width: 340, padding: 6 }}><EmojiPicker value={list.emoji} onPick={(e) => act(() => store.setListEmoji(list.id, e))()} /></div>
       ) : (
         <>
           <button role="menuitem" onClick={act(onRename)}><IconEdit size={14} />Rename list</button>

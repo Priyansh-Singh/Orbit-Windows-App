@@ -1,13 +1,13 @@
 // Add task and Edit task (TaskEditor in TaskSheets.swift): one page for a task on a day or an item on a list.
 // Each row shows its value; clicking it opens the choices underneath.
 import { useState } from 'preact/hooks';
-import { EMOJI_CHOICES } from '../../model/catalog';
 import { dateFromKey, duration, shortTitle, timeString, weekday, weekdayShortOf } from '../../model/day';
 import { draftDay, draftMinutes, isNewDraft, saveDraft, wasRepeating, withTitle, type EntryDraft } from '../../model/draft';
 import { isRoutine, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
-import { DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
-import { EmojiBadge, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { CUSTOM_COLOR, customColor, DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
+import { EmojiBadge, hexOf, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { EmojiPicker } from '../EmojiPicker';
 import { BreakItDown } from '../GeminiSetup';
 import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '../icons';
 import { Menu, under, type At } from '../menu';
@@ -106,11 +106,12 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
                 {!onList && (
                   <div class="colours">
                     {PASTEL_NAMES.map((n, i) => <button type="button" key={n} class={`swatch ${draft.color === i ? 'on' : ''}`} style={{ background: pastel(i) }} aria-label={n} title={n} aria-pressed={draft.color === i} onClick={() => set({ color: i })} />)}
+                    <label class={`swatch any ${draft.color >= CUSTOM_COLOR ? 'on' : ''}`} style={draft.color >= CUSTOM_COLOR ? { background: hexOf(draft.color) } : undefined} title="Any colour">
+                      <input type="color" aria-label="Any colour" value={hexOf(draft.color)} onInput={(e) => set({ color: customColor((e.target as HTMLInputElement).value) })} />
+                    </label>
                   </div>
                 )}
-                <div class="emojigrid">
-                  {EMOJI_CHOICES.map((e) => <button type="button" key={e} class={e === draft.emoji ? 'on' : ''} onClick={() => set({ emoji: e, emojiTouched: true })}>{e}</button>)}
-                </div>
+                <EmojiPicker value={draft.emoji} onPick={(emoji) => set({ emoji, emojiTouched: true })} />
               </div>
             )}
           </div>

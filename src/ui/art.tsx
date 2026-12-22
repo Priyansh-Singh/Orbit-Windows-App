@@ -3,6 +3,7 @@
 // the focus dial and the check-off confetti.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { CUSTOM_COLOR } from '../model/types';
 
 let uid = 0;
 const useId = (prefix: string) => useMemo(() => `${prefix}${++uid}`, []);
@@ -224,7 +225,7 @@ export function dialMinutes(e: { clientX: number; clientY: number; currentTarget
   return Math.max(1, Math.min(60, m));
 }
 
-export function CheckMark({ size = 9, color = '#000000' }: { size?: number; color?: string }) {
+export function CheckMark({ size = 9, color = 'var(--on-inv)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 12l4 4 10-10" />
@@ -296,17 +297,24 @@ export const PASTELS: [number, number, number][] = [
 ];
 export const PASTEL_NAMES = ['Lavender', 'Lime', 'Cream', 'Rose', 'Periwinkle', 'Steel', 'Mint', 'Sky', 'Peach', 'Sage'];
 
+/** One of the pastels, or the colour someone picked themselves (CUSTOM_COLOR in types.ts). */
+export function rgbOf(color: number): [number, number, number] {
+  if (color >= CUSTOM_COLOR) return [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  return PASTELS[Math.max(0, Math.min(9, color | 0))] ?? PASTELS[0];
+}
+
+export const hexOf = (color: number) => `#${rgbOf(color).map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+
 export function pastel(index: number, alpha = 1): string {
-  const c = PASTELS[Math.max(0, Math.min(9, index | 0))] ?? PASTELS[0];
+  const c = rgbOf(index);
   return alpha >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
 
 /** The emoji in a pastel circle (EmojiBadge in Components.swift); dimmed once the task is done or skipped. */
 export function EmojiBadge({ emoji, color, size = 30, muted = false }: { emoji: string; color: number; size?: number; muted?: boolean }) {
-  const c = PASTELS[Math.max(0, Math.min(9, color | 0))] ?? PASTELS[0];
-  const k = muted ? 0.5 : 1;
+  const c = rgbOf(color);
   return (
-    <span class={`badge ${muted ? 'muted' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})` }}>
+    <span class={`badge ${muted ? 'muted' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: muted ? `color-mix(in srgb, rgb(${c.join(',')}) 50%, var(--mute))` : `rgb(${c.join(',')})` }}>
       <span>{emoji}</span>
     </span>
   );

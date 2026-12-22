@@ -35,7 +35,7 @@ function Fields({ r, labels = false }: { r: ReturnType<typeof useReflection>; la
         {MOOD_EMOJIS.map((e, i) => (
           <button key={e} type="button" class={`moodbtn ${r.mood === i ? 'on' : ''}`} style={{ height: labels ? 70 : 52, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }} aria-pressed={r.mood === i} aria-label={MOOD_LABELS[i]} onClick={() => r.setMood(i)}>
             <span style={{ display: 'inline-block', transform: `scale(${r.mood === i ? 1.15 : 1})`, transition: 'transform .25s cubic-bezier(.3,1.6,.5,1)' }}>{e}</span>
-            {labels && <span style={{ fontSize: 10.5, fontWeight: 600, color: r.mood === i ? '#fff' : 'var(--text-3)' }}>{MOOD_LABELS[i]}</span>}
+            {labels && <span style={{ fontSize: 10.5, fontWeight: 600, color: r.mood === i ? 'var(--fg)' : 'var(--text-3)' }}>{MOOD_LABELS[i]}</span>}
           </button>
         ))}
       </div>

@@ -199,7 +199,7 @@ export function TrayFlyout() {
           <button key={t.id} class="step" style={{ height: 36 }} onClick={() => remote.send({ type: 'task.done', id: t.id, key })}>
             <Check small />
             <EmojiBadge emoji={t.emoji} color={t.color} size={22} />
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#fff', fontWeight: 600 }}>{t.title}</span>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--fg)', fontWeight: 600 }}>{t.title}</span>
             <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{t.startMinute !== undefined ? timeString(t.startMinute) : ''}</span>
           </button>
         ))}
@@ -213,7 +213,7 @@ export function TrayFlyout() {
         <button class="btn" onClick={() => go({ type: 'show', screen: 'progress' })}>Journey</button>
         <button class="btn" onClick={() => remote.send({ type: 'quit' })}>Quit</button>
       </div>
-      {remote.sync.on && <div style={{ padding: '0 12px 10px', fontSize: 10.5, color: remote.sync.phase === 'failed' ? '#f2c9d0' : 'var(--text-4)' }}>{remote.sync.phase === 'failed' ? 'Sync paused' : remote.sync.text}</div>}
+      {remote.sync.on && <div style={{ padding: '0 12px 10px', fontSize: 10.5, color: remote.sync.phase === 'failed' ? 'var(--error)' : 'var(--text-4)' }}>{remote.sync.phase === 'failed' ? 'Sync paused' : remote.sync.text}</div>}
     </div>
   );
 }
