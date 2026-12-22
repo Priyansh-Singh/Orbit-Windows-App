@@ -1,5 +1,5 @@
 // Orbit's living pictures, redrawn from the iPhone app (Motion.swift, OrbView.swift, Components.swift):
-// the lavender streak flame, the silver and teal orbs, the marbled milestone orbs, the planner orb,
+// the lavender streak flame, the silver and teal orbs, the planner orb,
 // the focus dial and the check-off confetti.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
@@ -109,83 +109,6 @@ export function StreakBadges({ streak, completed }: { streak: number; completed:
         <span>{completed}</span>
       </span>
     </div>
-  );
-}
-
-/** Marbled milestone orbs (OrbView.swift). */
-export const ORB_PALETTES: [string, string, string, string, string, string][] = [
-  ['#F7EEEE', '#E6DCEB', '#CDC4DE', '#8B7AE6', '#7D67E0', '#A996E8'],
-  ['#FFF1E7', '#F8CDB8', '#E59B8D', '#D45F5A', '#F08A6A', '#E07A74'],
-  ['#F4F7FB', '#D6E0F0', '#A9B8D6', '#5E7BC4', '#7F9BE0', '#8EA2D8'],
-  ['#EFFBF7', '#BFE8DC', '#7FC3B6', '#2E8C86', '#4FC1B5', '#5DAFA5'],
-  ['#FFF0F7', '#F0C6E2', '#B98BD6', '#9B4FC9', '#C774E0', '#B07AD6'],
-  ['#F1FFF2', '#C6F0C9', '#86D3C4', '#2F9E78', '#5FE0A8', '#5BC6A0'],
-  ['#FFF9E8', '#FBE1A0', '#F2A65A', '#D9772B', '#F5B04A', '#E8943C'],
-  ['#E9E6FF', '#A79BF0', '#5446B8', '#FFFFFF', '#7A66F0', '#3A2E96'],
-];
-
-const SWIRL = 'M-10 30C25 5 62 52 110 12M30 -5C95 5 105 50 86 62C62 70 40 48 42 30M-10 58C18 40 30 82 50 80C68 78 78 100 95 110M5 86C30 88 42 102 62 106';
-const SPECKS: [number, number, number][] = (() => {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  return Array.from({ length: 24 }, () => [rnd() * 100, rnd() * 100, 0.4 + rnd() * 0.8] as [number, number, number]);
-})();
-
-export function MilestoneOrb({ palette, size, unlocked, selected = false }: { palette: number; size: number; unlocked: boolean; selected?: boolean }) {
-  const id = useId('ob');
-  if (!unlocked) {
-    return (
-      <span style={{ position: 'relative', width: size, height: size, borderRadius: '50%', background: 'radial-gradient(circle at 45% 38%, #4A4A4E 0%, #2A2A2D 45%, #1A1A1C 80%)', boxShadow: '0 3px 6px rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-        <svg width="42%" height="42%" viewBox="0 0 100 100" aria-hidden="true">
-          <path d={spark(50, 50, 50)} fill="#76767B" />
-        </svg>
-      </span>
-    );
-  }
-  const [c0, c1, c2, swirl, glow, shade] = ORB_PALETTES[Math.max(0, Math.min(7, palette))];
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ overflow: 'visible', flex: 'none' }} class={selected ? 'fo' : undefined}>
-      <defs>
-        <radialGradient id={`${id}b`} cx=".66" cy=".74" r=".8">
-          <stop offset="0" stop-color={c0} />
-          <stop offset=".5" stop-color={c1} />
-          <stop offset="1" stop-color={c2} />
-        </radialGradient>
-        <radialGradient id={`${id}s`} cx=".42" cy=".58" r=".68">
-          <stop offset=".29" stop-color={shade} stop-opacity="0" />
-          <stop offset="1" stop-color={shade} stop-opacity=".5" />
-        </radialGradient>
-        <radialGradient id={`${id}h`} cx=".7" cy=".8" r=".36">
-          <stop offset="0" stop-color="#FFFFFF" stop-opacity=".5" />
-          <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
-        </radialGradient>
-        <radialGradient id={`${id}g`}>
-          <stop offset=".47" stop-color={glow} stop-opacity=".6" />
-          <stop offset="1" stop-color={glow} stop-opacity="0" />
-        </radialGradient>
-        <clipPath id={`${id}c`}>
-          <circle cx="50" cy="50" r="50" />
-        </clipPath>
-      </defs>
-      <circle cx="50" cy="50" r="85" fill={`url(#${id}g)`} opacity={selected ? 1 : 0.35} style={{ transition: 'opacity .3s' }} />
-      <g clip-path={`url(#${id}c)`}>
-        <circle cx="50" cy="50" r="50" fill={`url(#${id}b)`} />
-        <circle cx="50" cy="50" r="50" fill={`url(#${id}s)`} />
-        <g class={selected ? 'spin' : undefined}>
-          <g transform={`rotate(${palette * 47} 50 50)`} fill="none" stroke={swirl} stroke-linecap="round">
-            <path d={SWIRL} stroke-opacity=".22" stroke-width="6" />
-            <path d={SWIRL} stroke-opacity=".9" stroke-width="1.2" />
-            <path d={SWIRL} transform="translate(3.5 3.5)" stroke-opacity=".5" stroke-width=".8" />
-          </g>
-          <g fill="#FFFFFF" fill-opacity=".9">
-            {SPECKS.map(([x, y, r], i) => (
-              <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(2)} />
-            ))}
-          </g>
-        </g>
-        <circle cx="50" cy="50" r="50" fill={`url(#${id}h)`} />
-      </g>
-    </svg>
   );
 }
 

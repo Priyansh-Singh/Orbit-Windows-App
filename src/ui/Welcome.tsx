@@ -7,7 +7,8 @@ import { duration, timeString } from '../model/day';
 import { store } from '../model/store';
 import { MILESTONES, SCHEDULED_TIMES, TIME_LABEL, type TimeOfDay } from '../model/types';
 import { engine } from '../sync/engine';
-import { Check, EmojiBadge, LivingOrb, MilestoneOrb } from './art';
+import { Check, EmojiBadge, LivingOrb } from './art';
+import { StreakIcon } from './StreakIcon';
 import { GitHubConnect } from './GitHubConnect';
 import { IconBell, IconLeft, IconRight, IconX, TodIcon } from './icons';
 import { ui, useAutoFocus, useSubscribe } from './state';
@@ -234,7 +235,7 @@ function StreakStep({ onFinish }: { onFinish: () => void }) {
       <h1>{unlocked ? "You're on your way ✨" : 'Your first streak starts today'}</h1>
       <p>{unlocked ? "Keep going. You're already building momentum." : "One small step at a time. We'll celebrate every step with you."}</p>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: '26px 0 14px' }}>
-        <span class="sparkorb" data-unlocked={unlocked}><MilestoneOrb palette={spark.palette} size={150} unlocked selected={unlocked} /></span>
+        <span class="sparkorb" data-unlocked={unlocked}><StreakIcon icon={spark.palette} size={210} play={unlocked ? 1 : 0} /></span>
         <div style={{ textAlign: 'center' }}>
           <div class="serif" style={{ fontSize: 18 }}>{spark.name}</div>
           <div class="cap" style={{ marginTop: 4 }}>{unlocked ? 'Your first milestone' : 'Ready to unlock?'}</div>

@@ -1,9 +1,11 @@
 // The week: a time grid with an "anytime" row, as in the week view mockup.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, duration, hourLabel, isToday, minuteOfDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
+import { groupDay, isOpen, routineLine, routineState, ROUTINE_TITLE, toggleOpen } from '../../model/routines';
 import { store } from '../../model/store';
-import { timeOfDayFromMinute, type PlanTask } from '../../model/types';
+import { TIME_LABEL, timeOfDayFromMinute, type PlanTask, type TimeOfDay } from '../../model/types';
 import { EmojiBadge } from '../art';
+import { IconCheck, IconDown, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { matches, openDetail, openMenu } from './common';
 
@@ -62,6 +64,23 @@ function Block({ p, dateKey, top }: { p: Placed; dateKey: string; top: number })
   );
 }
 
+/** One day's morning, afternoon or night routine. It opens that day with the routine unfolded. */
+function RoutineChip({ tod, tasks, day }: { tod: TimeOfDay; tasks: PlanTask[]; day: Date }) {
+  const key = dayKey(day);
+  const s = routineState(tasks, (t) => store.statusOf(t, key));
+  const open = () => {
+    store.updateSettings({ openRoutines: toggleOpen(store.settings.openRoutines, tod, true) });
+    ui.set({ planMode: 'day', cursor: day });
+  };
+  return (
+    <button class={`rchip ${s.finished ? 'finished' : ''}`} title={`${ROUTINE_TITLE[tod]}: ${routineLine(s)}`} aria-label={`${ROUTINE_TITLE[tod]}, ${weekdayShort(day)} ${day.getDate()}, ${routineLine(s)}`} onClick={open} onDblClick={(e) => e.stopPropagation()}>
+      <span class={`rdot tod-${tod}`}>{s.finished ? <IconCheck size={10} /> : <TodIcon tod={tod} size={10} />}</span>
+      <span class="n">{tod === 'evening' ? 'Night' : TIME_LABEL[tod]}</span>
+      <small>{s.done + s.skipped}/{s.total}</small>
+    </button>
+  );
+}
+
 export function WeekView({ date }: { date: Date }) {
   useSubscribe(store);
   const [now, setNow] = useState(new Date());
@@ -72,7 +91,13 @@ export function WeekView({ date }: { date: Date }) {
   }, []);
   const start = startOfWeek(date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const perDay = days.map((d) => store.tasksOn(d).filter((t) => matches(t, ui.search)));
+  const list = store.settings.openRoutines;
+  // The daily routine would fill all seven days with the same blocks, so it gets one line of its own on top.
+  const grouping = store.settings.groupRoutines && !ui.search.trim();
+  const unfolded = isOpen(list, 'week');
+  const found = days.map((d) => store.tasksOn(d).filter((t) => matches(t, ui.search)));
+  const grouped = found.map((tasks) => (grouping ? groupDay(tasks) : { routines: [], rest: tasks }));
+  const perDay = unfolded ? found : grouped.map((g) => g.rest);
 
   let firstHour = 6;
   let lastHour = 23;
@@ -116,6 +141,15 @@ export function WeekView({ date }: { date: Date }) {
             </div>
           ))}
         </div>
+        {grouped.some((g) => g.routines.length > 0) && (
+          <div class="wkgrid wkany wkrou">
+            <button class={`lbl ${unfolded ? '' : 'closed'}`} aria-expanded={unfolded} aria-label="Show routine tasks in the week" title={unfolded ? 'Fold the routines away' : 'Show every routine task in the week'}
+              onClick={() => store.updateSettings({ openRoutines: toggleOpen(list, 'week', !unfolded) })}>Routines<span class="chev"><IconDown size={9} /></span></button>
+            {days.map((d, i) => (
+              <div key={dayKey(d)}>{grouped[i].routines.map((r) => <RoutineChip key={r.tod} tod={r.tod} tasks={r.tasks} day={d} />)}</div>
+            ))}
+          </div>
+        )}
         <div class="wkgrid wkany">
           <div class="lbl">Anytime</div>
           {days.map((d, i) => {

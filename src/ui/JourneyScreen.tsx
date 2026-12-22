@@ -1,19 +1,29 @@
 // Progress: milestone orbs, streak, completed tasks, this week's moods and focus time,
 // with the daily reflection (Reflection.tsx) in the side panel.
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { copyText } from '../bridge';
 import { addDays, dayKey, duration, isToday, monthName, startOfWeek, weekdayLong, weekdayShort } from '../model/day';
 import { store } from '../model/store';
-import { MILESTONES, MOOD_EMOJIS, MOOD_LABELS, nextCompletionGoal, nextMilestone } from '../model/types';
-import { Flame, LivingOrb, MilestoneOrb } from './art';
+import { MILESTONES, MOOD_EMOJIS, MOOD_LABELS, nextCompletionGoal, nextMilestone, reachedMilestone } from '../model/types';
+import { Flame, LivingOrb } from './art';
 import { IconLeft, IconPlus, IconRight, IconShare } from './icons';
 import { ui, useSubscribe } from './state';
+import { StreakIcon } from './StreakIcon';
 
 export function JourneyScreen() {
   useSubscribe(store);
   const streak = store.streak;
-  const [sel, setSel] = useState(() => (nextMilestone(streak) ?? MILESTONES[MILESTONES.length - 1]).days);
+  const reached = reachedMilestone(store.data.unlockedMilestones, streak);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [plays, setPlays] = useState(0);
+  const sel = picked ?? (reached ?? MILESTONES[0]).days;
   const [weekOffset, setWeekOffset] = useState(0);
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // In a narrow window the row scrolls, so keep the chosen milestone in the middle.
+    const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row.current && on) row.current.scrollLeft = on.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [sel]);
   const chosen = MILESTONES.find((m) => m.days === sel) ?? MILESTONES[0];
   const unlockedChosen = store.data.unlockedMilestones.includes(chosen.days) || streak >= chosen.days;
   const next = nextMilestone(streak);
@@ -45,24 +55,22 @@ export function JourneyScreen() {
         </div>
         <button class="btn" onClick={() => void share()}><IconShare size={14} />Share</button>
       </div>
-      <div class="scroll glow-silver">
-        <section aria-label="Milestone orbs" style={{ padding: '18px 14px 20px' }}>
-          <div class="orbrow">
+      <div class="scroll tinted">
+        <section aria-label="Milestones" style={{ padding: '18px 14px 20px' }}>
+          <div class="orbrow" ref={row}>
             {MILESTONES.map((m) => {
               const unlocked = store.data.unlockedMilestones.includes(m.days) || streak >= m.days;
               const isSel = m.days === sel;
               return (
-                <button key={m.days} class="orbbtn" aria-pressed={isSel} aria-label={`${m.name}, ${unlocked ? 'unlocked' : 'locked'}`} onClick={() => setSel(m.days)}>
-                  <span class={isSel && unlocked ? 'fo' : ''} style={{ display: 'flex' }}>
-                    <MilestoneOrb palette={m.palette} size={isSel ? 80 : 52} unlocked={unlocked} selected={isSel} />
-                  </span>
+                <button key={m.days} class="orbbtn" aria-pressed={isSel} aria-label={`${m.name}, ${unlocked ? 'unlocked' : 'locked'}`} title={unlocked ? `${m.name}: click to see it unlock again` : m.name} onClick={() => (setPicked(m.days), setPlays(plays + 1))}>
+                  <StreakIcon icon={m.palette} size={isSel ? 128 : 76} locked={!unlocked} play={isSel ? plays : 0} />
                 </button>
               );
             })}
           </div>
           <div style={{ textAlign: 'center' }}>
             <div class="serif" style={{ fontSize: 22 }}>{chosen.name}</div>
-            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: 'var(--text-3)' }}>
+            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: '#d0d0d8' }}>
               {unlockedChosen ? `${chosen.days} day${chosen.days === 1 ? '' : 's'} · unlocked` : `Reach a ${chosen.days}-day streak`}
             </div>
           </div>

@@ -138,6 +138,7 @@ export function SettingsScreen() {
             <h3>Plan</h3>
             <Row title="Gentle streaks" sub="One missed day won't break your streak. Life happens."><Toggle on={s.gentleStreaks} label="Gentle streaks" onChange={(v) => set({ gentleStreaks: v })} /></Row>
             <Row title="Show finished tasks"><Toggle on={s.showCompleted} label="Show finished tasks" onChange={(v) => set({ showCompleted: v })} /></Row>
+            <Row title="Group routines" sub="Folds repeating tasks into morning, afternoon and night routines."><Toggle on={s.groupRoutines} label="Group routines" onChange={(v) => set({ groupRoutines: v })} /></Row>
           </div>
 
           <div class="sgroup">

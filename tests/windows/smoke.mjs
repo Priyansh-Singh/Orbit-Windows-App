@@ -145,7 +145,7 @@ const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const minuteNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
-function seed({ timed = [], settings = {} } = {}) {
+function seed({ timed = [], routine = false, settings = {}, milestones = [1] } = {}) {
   rmSync(DATA, { recursive: true, force: true });
   mkdirSync(DATA, { recursive: true });
   const now = new Date();
@@ -154,10 +154,11 @@ function seed({ timed = [], settings = {} } = {}) {
   const tasks = [
     task(1, 'Water the plants', '🪴', { minutes: 1 }),
     task(2, 'Write report', '📝', { notes: 'Two pages is enough', subtasks: [{ id: uuid(20), title: 'Open the file' }, { id: uuid(21), title: 'Write one line' }] }),
+    ...(routine ? ['Wake up', 'Shower', 'Breakfast'] : []).map((title, i) => task(40 + i, title, '⏰', { timeOfDay: 'morning', startMinute: 420 + i * 20, repeatDays: [1, 2, 3, 4, 5, 6, 7], date: undefined })),
     ...timed.map(([title, startMinute], i) => task(3 + i, title, '🗓️', { startMinute: Math.min(1439, startMinute), timeOfDay: 'evening' })),
   ];
   writeFileSync(join(DATA, 'orbit-data.json'), JSON.stringify({
-    userName: 'Sam', onboarded: true, tasks, activeDays: [today], unlockedMilestones: [1], bestStreak: 1, dismissedTips: [],
+    userName: 'Sam', onboarded: true, tasks, activeDays: [today], unlockedMilestones: milestones, bestStreak: 1, dismissedTips: [],
     settings: { leadMinutes: 10, eveningCheckIn: false, closeToTray: true, quickAddShortcut: 'CommandOrControl+Alt+Space', ...settings },
   }));
 }
@@ -332,6 +333,32 @@ const run = {
     await stop();
   },
 
+  async routines() {
+    console.log('\nRoutines and milestones');
+    seed({ routine: true, milestones: [1, 3, 7, 14, 30, 60] });
+    await ready();
+    await check('Repeating tasks fold into a morning routine that opens and remembers it', async () => {
+      const folded = await see('Orbit', /^Morning routine, 3 tasks/);
+      if (named(await things('Orbit'), 'Open Shower')) throw new Error('Shower is still in the open');
+      await screenshot('routine-folded');
+      await desk('click', { x: folded.x, y: folded.y });
+      await see('Orbit', 'Open Shower');
+      await screenshot('routine-open');
+      await until('not saved to disk', () => saved().settings.openRoutines === 'morning');
+    });
+    await check('Progress shows every milestone, and one plays when clicked', async () => {
+      await click('Orbit', 'Progress');
+      await see('Orbit', 'Supernova, locked');
+      await sleep(1800);
+      await screenshot('milestones');
+      await click('Orbit', 'Comet, unlocked');
+      await see('Orbit', '14 days · unlocked');
+      await sleep(900);
+      await screenshot('milestone-comet');
+    });
+    await titleBarWorks('with the milestones moving');
+    await stop();
+  },
   async quitOnClose() {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });

@@ -5,10 +5,11 @@ import { closeSelf, minimizeSelf, onMaximized, toggleMaximizeSelf } from '../bri
 import { dialText, focus, NOISE_LABEL } from '../focus';
 import { duration } from '../model/day';
 import { store } from '../model/store';
+import { reachedMilestone } from '../model/types';
 import { engine } from '../sync/engine';
 import { finishFocusTask, open } from '../shell';
 import { pendingProposals } from '../sync/proposals';
-import { Check, Confetti, Dial, MilestoneOrb, OrbitLogo, StreakBadges } from './art';
+import { Check, Confetti, Dial, OrbitLogo, StreakBadges } from './art';
 import { IconCheck, IconCloud, IconFocus, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin, WinRestore } from './icons';
 import { ui, useEscape, useSubscribe, type Screen } from './state';
 import { PlanScreen } from './plan/PlanScreen';
@@ -20,6 +21,8 @@ import { ClaudePanel } from './ClaudePanel';
 import { FocusScreen } from './FocusScreen';
 import { justDone, ListsScreen } from './ListsScreen';
 import { JourneyScreen } from './JourneyScreen';
+import { StreakIcon } from './StreakIcon';
+import { STREAK_ICONS } from './streakIcons';
 import { ReflectionDialog, ReflectionPanel } from './Reflection';
 import { SettingsScreen } from './SettingsScreen';
 import { Welcome } from './Welcome';
@@ -169,8 +172,8 @@ function TrophyDialog({ m }: { m: NonNullable<typeof store.pendingTrophy> }) {
   return (
     <div class="scrim" onClick={() => store.dismissTrophy()}>
       <div class="dialog rise" style={{ width: 360, alignItems: 'center', padding: '28px 24px 20px', gap: 10, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-        <MilestoneOrb palette={m.palette} size={112} unlocked selected />
-        <div class="cap" style={{ marginTop: 14 }}>Trophy unlocked</div>
+        <StreakIcon icon={m.palette} size={230} play={m.days} />
+        <div class="cap">Trophy unlocked</div>
         <div class="serif" style={{ fontSize: 26 }}>{m.name}</div>
         <div class="muted" style={{ fontSize: 13 }}>Showing up {store.streak} day{store.streak === 1 ? '' : 's'} in a row</div>
         <button class="btn accent big" style={{ marginTop: 14, width: '100%' }} onClick={() => store.dismissTrophy()}>Keep going</button>
@@ -216,8 +219,11 @@ export function App() {
       break;
   }
 
+  // The Progress screen takes the colour of the furthest milestone reached.
+  const reached = ui.screen === 'progress' ? reachedMilestone(store.data.unlockedMilestones, store.streak) : undefined;
+
   return (
-    <div class="app">
+    <div class={`app ${ui.screen === 'progress' ? 'journey' : ''}`} style={reached ? { '--tint': STREAK_ICONS[reached.palette].tint } : undefined}>
       <TitleBar />
       <div class="body">
         <Nav />

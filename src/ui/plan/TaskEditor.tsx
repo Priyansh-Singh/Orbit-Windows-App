@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import { EMOJI_CHOICES, guessEmoji, guessMinutes } from '../../model/catalog';
 import { dateFromKey, dayKey, duration, weekday, weekdayShortOf } from '../../model/day';
+import { isRoutine, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
 import { DEFAULT_START, isoNow, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type PlanTask, type Subtask, type TimeOfDay } from '../../model/types';
 import { PASTEL_NAMES, pastel } from '../art';
@@ -112,6 +113,11 @@ export function TaskEditor({ request }: { request: EditorRequest }) {
     }
     if (existing) store.updateTask(task);
     else store.addTask(task);
+    // A repeating task goes straight into a folded routine, so say where it went.
+    if (store.settings.groupRoutines && isRoutine(task) && !(existing && isRoutine(existing) && existing.timeOfDay === task.timeOfDay)) {
+      const home = store.data.tasks.filter((t) => t.timeOfDay === task.timeOfDay && isRoutine(t) && !t.endDate);
+      if (home.length > 1) ui.say(`It's in your ${ROUTINE_TITLE[task.timeOfDay].toLowerCase()} ✨`);
+    }
     close();
   };
 

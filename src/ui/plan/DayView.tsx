@@ -2,11 +2,12 @@
 // a pill per section that folds it away, plain task cards, and a dashed slot to add one.
 import { useState } from 'preact/hooks';
 import { addDays, dayKey, duration, isToday, sameDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
+import { isOpen, routineLine, routineState, ROUTINE_TITLE, splitRoutine, toggleOpen } from '../../model/routines';
 import { store } from '../../model/store';
 import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
 import { focus } from '../../focus';
 import { Check, EmojiBadge } from '../art';
-import { IconBell, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
+import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { finish, matches, openDetail, openMenu } from './common';
 
@@ -81,9 +82,40 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   );
 }
 
+/** The repeating tasks of one part of the day, folded into a single card until you open it. */
+function Routine({ tod, tasks, dateKey, upNext }: { tod: TimeOfDay; tasks: PlanTask[]; dateKey: string; upNext?: string }) {
+  const list = store.settings.openRoutines;
+  const open = isOpen(list, tod);
+  const s = routineState(tasks, (t) => store.statusOf(t, dateKey), upNext);
+  const shown = store.settings.showCompleted ? tasks : tasks.filter((t) => !store.statusOf(t, dateKey));
+  if (!shown.length) return null;
+  const left = tasks.filter((t) => !store.statusOf(t, dateKey));
+  const now = !!upNext && tasks.some((t) => t.id === upNext);
+  return (
+    <div class={`routine ${open ? 'open' : ''}`}>
+      <button class={`task rcard ${s.finished ? 'done' : ''} ${now ? 'now' : ''}`} aria-expanded={open} aria-label={`${ROUTINE_TITLE[tod]}, ${routineLine(s)}`}
+        onClick={() => store.updateSettings({ openRoutines: toggleOpen(list, tod, !open) })}>
+        <span class={`rring tod-${tod}`} style={{ '--done': `${((s.done + s.skipped) / s.total) * 100}%` }}><span>{s.finished ? <IconCheck size={13} /> : <TodIcon tod={tod} size={14} />}</span></span>
+        <span class="tt">
+          <b>{ROUTINE_TITLE[tod]}</b>
+          <small>{routineLine(s)}</small>
+        </span>
+        {!open && left.length > 0 && (
+          <span class="rstack" aria-hidden="true">{left.slice(0, 4).map((t) => <EmojiBadge key={t.id} emoji={t.emoji} color={t.color} size={24} />)}{left.length > 4 && <i>+{left.length - 4}</i>}</span>
+        )}
+        <span class="chev"><IconDown size={13} /></span>
+      </button>
+      {open && <div class="rlist">{shown.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} upNext={t.id === upNext} />)}</div>}
+    </div>
+  );
+}
+
 function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; date: Date; upNext?: string }) {
   const [open, setOpen] = useState(true);
   const key = dayKey(date);
+  // While searching, matching tasks are never hidden inside a routine.
+  const routine = store.settings.groupRoutines && !ui.search.trim() ? splitRoutine(all).routine : [];
+  const rest = visible.filter((t) => !routine.includes(t));
   return (
     <section class="section" aria-label={TIME_LABEL[tod]}>
       <button class={`pill tod-${tod} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -93,7 +125,8 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
       </button>
       {open && (
         <>
-          {visible.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
+          {routine.length > 0 && <Routine tod={tod} tasks={routine} dateKey={key} upNext={upNext} />}
+          {rest.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
           <button class="slot" onClick={() => ui.set({ editor: { day: key, timeOfDay: tod } })}>
             <span>{TOD_PLACEHOLDER[tod]}</span>
             <span class="plus"><IconPlus size={11} /></span>

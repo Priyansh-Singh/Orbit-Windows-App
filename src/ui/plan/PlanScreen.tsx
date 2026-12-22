@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, isToday, monthName, startOfWeek, weekdayLong } from '../../model/day';
 import { store } from '../../model/store';
 import { PlannerOrb } from '../art';
-import { IconEye, IconLeft, IconMore, IconPlan, IconPlus, IconRight, IconSettings, IconSmile } from '../icons';
+import { IconEye, IconLeft, IconLists, IconMore, IconPlan, IconPlus, IconRight, IconSettings, IconSmile } from '../icons';
 import { Menu, under, type At } from '../menu';
 import { ui, useSubscribe, type PlanMode } from '../state';
 import { DayView } from './DayView';
@@ -37,10 +37,12 @@ function step(mode: PlanMode, cursor: Date, dir: number): Date {
 function MoreMenu({ at, onClose }: { at: At; onClose: () => void }) {
   const act = (f: () => void) => () => (onClose(), f());
   const showing = store.settings.showCompleted;
+  const grouping = store.settings.groupRoutines;
   return (
     <Menu at={at} onClose={onClose}>
       <button role="menuitem" onClick={act(() => ui.set({ reflect: dayKey(new Date()) }))}><IconSmile size={14} />Daily reflection</button>
       <button role="menuitem" onClick={act(() => store.updateSettings({ showCompleted: !showing }))}><IconEye size={14} />{showing ? 'Hide finished tasks' : 'Show finished tasks'}</button>
+      <button role="menuitem" onClick={act(() => store.updateSettings({ groupRoutines: !grouping }))}><IconLists size={14} />{grouping ? 'Show every repeating task' : 'Group into routines'}</button>
       <hr />
       <button role="menuitem" onClick={act(() => ui.set({ screen: 'settings' }))}><IconSettings size={14} />Settings</button>
     </Menu>
