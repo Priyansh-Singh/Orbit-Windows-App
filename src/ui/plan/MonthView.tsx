@@ -1,7 +1,9 @@
 // The month: a calendar grid; a day opens in the day view.
 import { addDays, dayKey, firstWeekday, isToday, startOfWeek, weekdayShort } from '../../model/day';
+import { groupDay, routineState, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
 import { pastel } from '../art';
+import { TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
 import { matches } from './common';
 
@@ -21,7 +23,10 @@ export function MonthView({ date }: { date: Date }) {
           const tasks = store.tasksOn(d).filter((t) => matches(t, ui.search)).sort((a, b) => Number(a.repeatDays.length > 0) - Number(b.repeatDays.length > 0));
           const p = store.dayProgress(d);
           const out = d.getMonth() !== date.getMonth();
-          const shown = tasks.slice(0, 3);
+          const { routines, rest } = store.settings.groupRoutines && !ui.search.trim() ? groupDay(tasks) : { routines: [], rest: tasks };
+          const shown = rest.slice(0, 3);
+          const hidden = rest.length - shown.length;
+          const settled = routines.every((r) => routineState(r.tasks, (t) => store.statusOf(t, key)).finished);
           return (
             <button key={key} class={`mocell ${out ? 'out' : ''} ${isToday(d) ? 'today' : ''}`} onClick={() => ui.set({ planMode: 'day', cursor: d })}
               aria-label={`${d.toDateString()}, ${tasks.length} tasks`}>
@@ -35,7 +40,11 @@ export function MonthView({ date }: { date: Date }) {
                   {t.emoji} {t.title}
                 </span>
               ))}
-              {tasks.length > shown.length && <span class="more">+{tasks.length - shown.length} more</span>}
+              {hidden > 0 && <span class="more">+{hidden} more</span>}
+              {/* The routine is the same most days, so it's one quiet line. */}
+              {routines.length > 0 && (
+                <span class={`mt mr ${settled ? 'done' : ''}`}>{routines.map((r) => <TodIcon key={r.tod} tod={r.tod} size={11} />)}{routines.length === 1 ? ROUTINE_TITLE[routines[0].tod] : 'Routines'}</span>
+              )}
             </button>
           );
         })}

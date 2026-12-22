@@ -40,6 +40,19 @@ jobs:
       - name: Build the installer
         run: npx tauri build --config "{\"version\":\"0.1.${{ github.run_number }}\"}"
 
+      - name: Try the built app on this Windows desktop
+        timeout-minutes: 12
+        env:
+          ORBIT_SMOKE: "1"
+        run: node tests/windows/smoke.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Smoke-test-screenshots
+          path: smoke/*
+          if-no-files-found: ignore
+
       - name: Collect installers
         run: |
           mkdir -p out

@@ -85,6 +85,8 @@ export async function hideSelf(): Promise<void> {
     window.dispatchEvent(new CustomEvent('orbit-preview-close'));
     return;
   }
+  // The reminder pop-up is shown without taking the focus, which Tauri's own show and hide can't do.
+  if (windowKind() === 'toast') return invoke('hide_popup');
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   await getCurrentWindow().hide();
 }
@@ -107,31 +109,36 @@ export async function startDragging(): Promise<void> {
   await getCurrentWindow().startDragging();
 }
 
+/** Closes this window. What that means for the main window (tray or quit) is decided in lib.rs. */
+export async function closeSelf(): Promise<void> {
+  if (!isTauri) return;
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().close();
+}
+
+/** Tells you now, and on every change, whether this window is maximised. Returns a cleanup function. */
+export async function onMaximized(handler: (maximized: boolean) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const win = getCurrentWindow();
+  const tell = () => void win.isMaximized().then(handler, () => {});
+  tell();
+  return win.onResized(tell);
+}
+
 export async function quitApp(): Promise<void> {
   if (isTauri) return invoke('quit_app');
 }
 
-/** Called when the user closes the main window. Returns a cleanup function. */
-export async function onCloseRequested(handler: () => boolean): Promise<() => void> {
-  if (!isTauri) return () => {};
-  const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  const win = getCurrentWindow();
-  const unlisten = await win.onCloseRequested(async (event) => {
-    if (handler()) {
-      event.preventDefault();
-      await win.hide();
-    } else {
-      await invoke('quit_app');
-    }
-  });
-  return unlisten;
+export async function setCloseToTray(on: boolean): Promise<void> {
+  if (isTauri) await invoke('set_close_to_tray', { on }).catch((e) => console.error('close to tray', e));
 }
 
 export async function onFocusChanged(handler: (focused: boolean) => void): Promise<() => void> {
   if (!isTauri) {
-    const blur = () => handler(false);
-    window.addEventListener('blur', blur);
-    return () => window.removeEventListener('blur', blur);
+    const focus = () => handler(true);
+    window.addEventListener('focus', focus);
+    return () => window.removeEventListener('focus', focus);
   }
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   return getCurrentWindow().onFocusChanged(({ payload }) => handler(payload));
@@ -234,6 +241,8 @@ export async function setQuickAddShortcut(accelerator: string, handler: () => vo
   registered = null;
   if (!accelerator || accelerator === 'off') return true;
   try {
+    // Still ours from before a reload.
+    if (await gs.isRegistered(accelerator)) await gs.unregister(accelerator);
     await gs.register(accelerator, (e) => {
       if (e.state === 'Pressed') handler();
     });
@@ -241,6 +250,30 @@ export async function setQuickAddShortcut(accelerator: string, handler: () => vo
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Opens Windows voice typing, which types into whatever text box has the focus. */
+export async function startVoiceTyping(): Promise<void> {
+  if (!isTauri) throw new Error('Voice typing needs the Windows app');
+  return invoke('start_voice_typing');
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Not focused, or not allowed: use the older way.
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
   }
 }
 

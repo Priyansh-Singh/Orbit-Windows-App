@@ -1,13 +1,13 @@
 // What the main window is showing: which screen, which day, and any open dialog or menu.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PlanTask, TimeOfDay } from '../model/types';
 
-export type Screen = 'plan' | 'lists' | 'progress' | 'settings';
+export type Screen = 'plan' | 'lists' | 'focus' | 'progress' | 'settings';
 export type PlanMode = 'day' | 'week' | 'month';
 
 export interface EditorRequest {
   task?: PlanTask;
-  /** For a new task. */
+  /** The day a new task goes on, or the day an existing one was opened from. */
   day?: string;
   timeOfDay?: TimeOfDay;
   startMinute?: number;
@@ -21,6 +21,12 @@ export interface MenuRequest {
   y: number;
 }
 
+/** A task opened from one day of the plan. */
+export interface DetailRequest {
+  id: string;
+  key: string;
+}
+
 class UIState {
   screen: Screen = 'plan';
   planMode: PlanMode = 'day';
@@ -29,6 +35,11 @@ class UIState {
   editor: EditorRequest | null = null;
   brainDump = false;
   menu: MenuRequest | null = null;
+  detail: DetailRequest | null = null;
+  /** The day whose reflection is open. */
+  reflect: string | null = null;
+  /** Playing the intro again from Settings. */
+  intro = false;
   burst = 0;
   listId: string | null = null;
   toast: string | null = null;
@@ -40,9 +51,14 @@ class UIState {
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'brainDump' | 'menu' | 'burst' | 'listId' | 'toast'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'brainDump' | 'menu' | 'detail' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
+  }
+
+  /** Whether something is open on top of the screen, so its shortcuts should stay quiet. */
+  get covered(): boolean {
+    return !!(this.editor || this.brainDump || this.menu || this.detail || this.reflect || document.querySelector('.scrim, .menu'));
   }
 
   private burstTimer: ReturnType<typeof setTimeout> | undefined;
@@ -73,4 +89,31 @@ export function useSubscribe(...sources: { subscribe(l: () => void): () => void 
     return () => offs.forEach((off) => off());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+/** Calls `close` on Escape. Only the newest open dialog or menu hears it. */
+export function useEscape(close: () => void) {
+  const latest = useRef(close);
+  latest.current = close;
+  useLayoutEffect(() => {
+    const me = () => latest.current();
+    escapes.push(me);
+    return () => void escapes.splice(escapes.indexOf(me), 1);
+  }, []);
+}
+
+const escapes: (() => void)[] = [];
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !e.defaultPrevented) escapes[escapes.length - 1]?.();
+  });
+}
+
+/** Puts the cursor in a field once, when it appears. (Focusing from a plain `ref` does it again on every redraw,
+ *  which pulls the cursor out of whatever you moved on to.) */
+export function useAutoFocus<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  // Before the next paint, so nothing typed straight away goes missing.
+  useLayoutEffect(() => ref.current?.focus(), []);
+  return ref;
 }

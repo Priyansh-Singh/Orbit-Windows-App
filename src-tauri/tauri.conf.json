@@ -18,11 +18,13 @@
         "width": 1280,
         "height": 820,
         "minWidth": 960,
-        "minHeight": 620,
+        "minHeight": 520,
         "center": true,
+        "preventOverflow": { "width": 40, "height": 24 },
         "decorations": false,
         "visible": false,
-        "backgroundColor": "#050505"
+        "backgroundColor": "#050505",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"
       }
     ],
     "security": {

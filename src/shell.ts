@@ -1,18 +1,82 @@
 // The main window's job besides drawing itself: load the data, start sync, reminders and the tray,
 // and answer the small windows.
-import { emit, isTauri, listen, onCloseRequested, openWindow, quitApp, setQuickAddShortcut, setTrayTooltip, showMain } from './bridge';
+import { emit, isTauri, listen, notify, openWindow, quitApp, setCloseToTray, setQuickAddShortcut, setTrayTooltip, showMain } from './bridge';
 import { focus } from './focus';
 import { parseBrainDump } from './model/brainDump';
 import { addDays, dateFromKey, dayKey, isToday } from './model/day';
 import { store } from './model/store';
 import { isoNow, newId, type PlanTask } from './model/types';
 import { Reminders } from './reminders';
-import { EV_COMMAND, EV_FOCUS, EV_HELLO, EV_STATE, type Command, type Mirror } from './remote';
+import { EV_AWAKE, EV_COMMAND, EV_FOCUS, EV_HELLO, EV_STATE, type Command, type Mirror } from './remote';
 import { engine } from './sync/engine';
 import { ui } from './ui/state';
 
+/** Set when another app already owns the quick-add shortcut, so Settings can say so. */
+export const quickAddShortcut = { taken: false };
+
 export async function registerQuickAdd(accelerator: string): Promise<boolean> {
-  return setQuickAddShortcut(accelerator, () => void openWindow('quick'));
+  const ok = await setQuickAddShortcut(accelerator, () => void open('quick'));
+  quickAddShortcut.taken = !ok;
+  return ok;
+}
+
+/** Opens a small window, and says so if it can't. */
+export async function open(kind: 'mini' | 'quick') {
+  try {
+    await openWindow(kind);
+  } catch (e) {
+    console.error(`the ${kind} window`, e);
+    ui.say("Couldn't open that window");
+  }
+}
+
+// MARK: Pop-ups
+
+/** Something to show in the pop-up window. `params` is asked for when its turn comes; undefined means it's no longer needed. */
+export interface Popup {
+  params: () => Record<string, string> | undefined;
+  /** Shown as a Windows notification if the pop-up can't open. */
+  title: string;
+  body: string;
+}
+
+const popups: Popup[] = [];
+let popupOpen = false;
+let popupTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** There's one pop-up window, so two reminders at the same time take turns. */
+export function showPopup(p: Popup) {
+  popups.push(p);
+  if (!popupOpen) void nextPopup();
+}
+
+async function nextPopup() {
+  clearTimeout(popupTimer);
+  for (let p = popups.shift(); p; p = popups.shift()) {
+    const params = p.params();
+    if (!params) continue;
+    popupOpen = true;
+    try {
+      await openWindow('toast', params);
+      // The pop-up closes itself after a while and says so; don't wait forever if it doesn't.
+      popupTimer = setTimeout(() => void nextPopup(), params.kind === 'mood' ? 11 * 60_000 : 150_000);
+      return;
+    } catch (e) {
+      console.error('the pop-up window', e);
+      void notify(p.title, p.body);
+    }
+  }
+  popupOpen = false;
+}
+
+// MARK: Focus
+
+/** Points the focus timer at a task. A session that's already running for something else ends, and its minutes count. */
+export function focusOn(task: PlanTask, key: string) {
+  const active = focus.phase === 'running' || focus.phase === 'paused';
+  if (active && focus.taskId === task.id && focus.taskKey === key) return;
+  if (active) focus.stop();
+  focus.attach(task, key);
 }
 
 /** Finishes the task the focus timer is attached to and counts the minutes. */
@@ -109,11 +173,10 @@ function run(cmd: Command) {
       return;
     case 'task.focus':
       if (!task || !isToday(dateFromKey(cmd.key))) return;
-      if (focus.phase === 'running' || focus.phase === 'paused') focus.stop();
-      focus.detach();
-      focus.attach(task, cmd.key);
-      focus.start();
-      return void openWindow('mini');
+      focusOn(task, cmd.key);
+      if (focus.phase === 'paused') focus.resume();
+      else if (focus.phase !== 'running') focus.start();
+      return void open('mini');
     case 'quick.add': {
       const n = quickAdd(cmd.text, cmd.target);
       if (n) ui.say(cmd.target === 'plan' ? `Added ${n} to your plan ✨` : `Saved ${n} to ${store.defaultList?.name ?? 'To-do'} ✨`);
@@ -128,7 +191,11 @@ function run(cmd: Command) {
       if (cmd.screen) ui.set({ screen: cmd.screen });
       return void showMain();
     case 'quickAdd':
-      return void openWindow('quick');
+      return void open('quick');
+    case 'toast.closed':
+      popupOpen = false;
+      if (popups.length) setTimeout(() => !popupOpen && void nextPopup(), 500);
+      return;
     case 'quit':
       return void quit();
   }
@@ -136,16 +203,31 @@ function run(cmd: Command) {
 
 export async function quit() {
   if (focus.phase === 'running' || focus.phase === 'paused') focus.stop();
-  engine.flush();
+  await store.saveNow();
+  // Send the last changes to GitHub first, but don't keep a closed app around for a slow connection.
+  await Promise.race([engine.flush(), new Promise((r) => setTimeout(r, 4000))]);
   await store.saveNow();
   await quitApp();
 }
 
+/** The first time Orbit closes to the tray, say where it went. */
+function wentToTray() {
+  if (store.data.dismissedTips.includes('tray')) return;
+  store.dismissTip('tray');
+  void notify('Orbit is still running', 'Reminders and the focus timer keep going. Find it next to the clock, or turn this off in Settings.');
+}
+
+/** Loads what's needed to draw the window. The rest starts in `startServices`, so nothing there can keep it blank. */
 export async function startMain() {
   await store.load();
   focus.onFocused = (minutes) => store.addFocus(minutes);
+  focus.onFinished = () => ui.celebrate();
   focus.setNoise(store.settings.noise);
-  await engine.attach(store);
+  void setCloseToTray(store.settings.closeToTray);
+}
+
+export async function startServices() {
+  await engine.attach(store).catch((e) => console.error('sync', e));
   void new Reminders(store).start();
 
   store.subscribe(() => (broadcastState(), updateTray()));
@@ -153,9 +235,18 @@ export async function startMain() {
   focus.subscribe(() => (broadcastFocus(), updateTray()));
   await listen(EV_HELLO, () => (broadcastState(), broadcastFocus()));
   await listen<Command>(EV_COMMAND, run);
+  await listen<boolean>(EV_AWAKE, (awake) => {
+    // Nobody can see the animations in the tray, so they rest.
+    document.documentElement.toggleAttribute('data-asleep', !awake);
+    if (awake) {
+      store.checkMilestones();
+      void engine.poll();
+    } else {
+      wentToTray();
+    }
+  });
   updateTray();
 
-  await onCloseRequested(() => store.settings.closeToTray);
   if (store.data.onboarded) void registerQuickAdd(store.settings.quickAddShortcut);
   store.subscribe(() => {
     if (store.data.onboarded && !quickAddRegistered) {

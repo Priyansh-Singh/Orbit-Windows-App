@@ -14,6 +14,10 @@ export function openMenu(task: PlanTask, key: string, e: { clientX: number; clie
   ui.set({ menu: { task, key, x: e.clientX, y: e.clientY } });
 }
 
+export function openDetail(task: PlanTask, key: string) {
+  ui.set({ detail: { id: task.id, key } });
+}
+
 export function matches(task: PlanTask, search: string): boolean {
   const q = search.trim().toLowerCase();
   if (!q) return true;

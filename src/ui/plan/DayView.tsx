@@ -1,14 +1,15 @@
 // One day, in time-of-day sections, laid out like the iPhone's Plan tab (DayView.swift):
 // a pill per section that folds it away, plain task cards, and a dashed slot to add one.
 import { useState } from 'preact/hooks';
-import { dayKey, duration, isToday, timeString } from '../../model/day';
+import { addDays, dayKey, duration, isToday, sameDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
+import { isOpen, routineLine, routineState, ROUTINE_TITLE, splitRoutine, toggleOpen } from '../../model/routines';
 import { store } from '../../model/store';
 import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
 import { focus } from '../../focus';
 import { Check, EmojiBadge } from '../art';
-import { IconDown, IconMore, IconPlus, TodIcon } from '../icons';
+import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
-import { finish, matches, openMenu } from './common';
+import { finish, matches, openDetail, openMenu } from './common';
 
 export const TOD_PLACEHOLDER: Record<TimeOfDay, string> = {
   anytime: 'Anytime today works',
@@ -36,7 +37,7 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   const status = store.statusOf(task, dateKey);
   const just = !!store.justDone && store.justDone.id === task.id && store.justDone.key === dateKey && Date.now() - store.justDone.at < 1500;
   const focusing = focus.taskId === task.id && focus.taskKey === dateKey && (focus.phase === 'running' || focus.phase === 'paused');
-  // Click the circle to finish, double-click it to skip (TaskCard in Components.swift). Click the card for its menu.
+  // Click the circle to finish, double-click it to skip (TaskCard in Components.swift). Click the card to open it.
   const onCheck = (e: MouseEvent) => {
     e.stopPropagation();
     if (e.detail > 1) return;
@@ -51,12 +52,12 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   return (
     <>
       <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`}
-        onClick={(e) => openMenu(task, dateKey, e)} onContextMenu={(e) => openMenu(task, dateKey, e)}>
+        onClick={() => openDetail(task, dateKey)} onContextMenu={(e) => openMenu(task, dateKey, e)}>
         <EmojiBadge emoji={task.emoji} color={task.color} muted={!!status} />
-        <span class="tt">
+        <button class="tt" aria-label={`Open ${task.title}`}>
           <b>{task.title}</b>
           {!status && <small>{meta(task, dateKey, focusing)}</small>}
-        </span>
+        </button>
         <button class="more" aria-label={`More for ${task.title}`} onClick={(e) => openMenu(task, dateKey, e)}>
           <IconMore size={14} />
         </button>
@@ -81,9 +82,40 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   );
 }
 
+/** The repeating tasks of one part of the day, folded into a single card until you open it. */
+function Routine({ tod, tasks, dateKey, upNext }: { tod: TimeOfDay; tasks: PlanTask[]; dateKey: string; upNext?: string }) {
+  const list = store.settings.openRoutines;
+  const open = isOpen(list, tod);
+  const s = routineState(tasks, (t) => store.statusOf(t, dateKey), upNext);
+  const shown = store.settings.showCompleted ? tasks : tasks.filter((t) => !store.statusOf(t, dateKey));
+  if (!shown.length) return null;
+  const left = tasks.filter((t) => !store.statusOf(t, dateKey));
+  const now = !!upNext && tasks.some((t) => t.id === upNext);
+  return (
+    <div class={`routine ${open ? 'open' : ''}`}>
+      <button class={`task rcard ${s.finished ? 'done' : ''} ${now ? 'now' : ''}`} aria-expanded={open} aria-label={`${ROUTINE_TITLE[tod]}, ${routineLine(s)}`}
+        onClick={() => store.updateSettings({ openRoutines: toggleOpen(list, tod, !open) })}>
+        <span class={`rring tod-${tod}`} style={{ '--done': `${((s.done + s.skipped) / s.total) * 100}%` }}><span>{s.finished ? <IconCheck size={13} /> : <TodIcon tod={tod} size={14} />}</span></span>
+        <span class="tt">
+          <b>{ROUTINE_TITLE[tod]}</b>
+          <small>{routineLine(s)}</small>
+        </span>
+        {!open && left.length > 0 && (
+          <span class="rstack" aria-hidden="true">{left.slice(0, 4).map((t) => <EmojiBadge key={t.id} emoji={t.emoji} color={t.color} size={24} />)}{left.length > 4 && <i>+{left.length - 4}</i>}</span>
+        )}
+        <span class="chev"><IconDown size={13} /></span>
+      </button>
+      {open && <div class="rlist">{shown.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} upNext={t.id === upNext} />)}</div>}
+    </div>
+  );
+}
+
 function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; date: Date; upNext?: string }) {
   const [open, setOpen] = useState(true);
   const key = dayKey(date);
+  // While searching, matching tasks are never hidden inside a routine.
+  const routine = store.settings.groupRoutines && !ui.search.trim() ? splitRoutine(all).routine : [];
+  const rest = visible.filter((t) => !routine.includes(t));
   return (
     <section class="section" aria-label={TIME_LABEL[tod]}>
       <button class={`pill tod-${tod} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -93,7 +125,8 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
       </button>
       {open && (
         <>
-          {visible.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
+          {routine.length > 0 && <Routine tod={tod} tasks={routine} dateKey={key} upNext={upNext} />}
+          {rest.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
           <button class="slot" onClick={() => ui.set({ editor: { day: key, timeOfDay: tod } })}>
             <span>{TOD_PLACEHOLDER[tod]}</span>
             <span class="plus"><IconPlus size={11} /></span>
@@ -101,6 +134,49 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
         </>
       )}
     </section>
+  );
+}
+
+/** The week along the top, like the iPhone's (WeekStrip in DayView.swift). */
+function WeekStrip({ date }: { date: Date }) {
+  const start = startOfWeek(date);
+  const go = (d: Date) => ui.set({ cursor: d });
+  return (
+    <div class="strip" role="group" aria-label="Week">
+      <button class="iconbtn" aria-label="Previous week" onClick={() => go(addDays(date, -7))}><IconLeft size={14} /></button>
+      {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => {
+        const on = sameDay(d, date);
+        return (
+          <button key={dayKey(d)} class={`sday ${on ? 'on' : ''} ${isToday(d) ? 'today' : ''}`} aria-pressed={on} aria-label={d.toDateString()} onClick={() => go(d)}>
+            <span class="dn">{weekdayShort(d)}</span>
+            <span class="num">{d.getDate()}</span>
+            <span class="bar1" />
+          </button>
+        );
+      })}
+      <button class="iconbtn" aria-label="Next week" onClick={() => go(addDays(date, 7))}><IconRight size={14} /></button>
+    </div>
+  );
+}
+
+/** Small nudges towards things you may not have tried. Each stays until you close it. */
+function Tips() {
+  const all = [
+    ...(store.settings.notifications ? [] : [{ id: 'reminders', title: 'Turn on reminders', color: '#F1F1FA', icon: <IconBell size={18} />, run: () => (store.updateSettings({ notifications: true }), ui.say('Reminders are on')) }]),
+    { id: 'braindump', title: 'Brain dump your mind', color: '#E8E3FB', icon: <IconSpark size={18} />, run: () => ui.set({ brainDump: true }) },
+    { id: 'focus', title: 'Try a focus timer', color: '#E5E98C', icon: <IconFocus size={18} />, run: () => ui.set({ screen: 'focus' }) },
+    { id: 'mood', title: 'Check in with yourself', color: '#F6D9CB', icon: <IconSmile size={18} />, run: () => ui.set({ reflect: dayKey(new Date()) }) },
+  ].filter((t) => !store.data.dismissedTips.includes(t.id));
+  if (!all.length) return null;
+  return (
+    <div class="tips">
+      {all.map((t) => (
+        <div key={t.id} class="tip" style={{ background: t.color }}>
+          <button class="tgo" onClick={t.run}>{t.icon}<span>{t.title}</span></button>
+          <button class="tx" aria-label={`Hide "${t.title}"`} onClick={() => store.dismissTip(t.id)}><IconX size={11} /></button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -120,6 +196,8 @@ export function DayView({ date }: { date: Date }) {
 
   return (
     <div class="scroll">
+      <WeekStrip date={date} />
+      {isToday(date) && !ui.search.trim() && <Tips />}
       {p.total > 0 && (
         <div class="progressrow">
           <div class="capsule"><div style={{ width: `${Math.max(4, Math.round(fraction * 100))}%` }} /></div>

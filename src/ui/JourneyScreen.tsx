@@ -1,18 +1,29 @@
 // Progress: milestone orbs, streak, completed tasks, this week's moods and focus time,
-// with the daily reflection in the side panel.
-import { useEffect, useState } from 'preact/hooks';
+// with the daily reflection (Reflection.tsx) in the side panel.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { copyText } from '../bridge';
 import { addDays, dayKey, duration, isToday, monthName, startOfWeek, weekdayLong, weekdayShort } from '../model/day';
 import { store } from '../model/store';
-import { isoNow, MILESTONES, MOOD_EMOJIS, MOOD_LABELS, nextCompletionGoal, nextMilestone } from '../model/types';
-import { Flame, LivingOrb, MilestoneOrb } from './art';
-import { IconLeft, IconRight, IconSmile } from './icons';
-import { useSubscribe } from './state';
+import { MILESTONES, MOOD_EMOJIS, MOOD_LABELS, nextCompletionGoal, nextMilestone, reachedMilestone } from '../model/types';
+import { Flame, LivingOrb } from './art';
+import { IconLeft, IconPlus, IconRight, IconShare } from './icons';
+import { ui, useSubscribe } from './state';
+import { StreakIcon } from './StreakIcon';
 
 export function JourneyScreen() {
   useSubscribe(store);
   const streak = store.streak;
-  const [sel, setSel] = useState(() => (nextMilestone(streak) ?? MILESTONES[MILESTONES.length - 1]).days);
+  const reached = reachedMilestone(store.data.unlockedMilestones, streak);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [plays, setPlays] = useState(0);
+  const sel = picked ?? (reached ?? MILESTONES[0]).days;
   const [weekOffset, setWeekOffset] = useState(0);
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // In a narrow window the row scrolls, so keep the chosen milestone in the middle.
+    const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row.current && on) row.current.scrollLeft = on.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
+  }, [sel]);
   const chosen = MILESTONES.find((m) => m.days === sel) ?? MILESTONES[0];
   const unlockedChosen = store.data.unlockedMilestones.includes(chosen.days) || streak >= chosen.days;
   const next = nextMilestone(streak);
@@ -24,6 +35,11 @@ export function JourneyScreen() {
   const most = Math.max(1, ...counts);
   const focusWeek = week.reduce((sum, d) => sum + store.focusMinutes(dayKey(d)), 0);
   const weekTitle = weekOffset === 0 ? 'This week' : weekOffset === -1 ? 'Last week' : `Week of ${monthName(start).slice(0, 3)} ${start.getDate()}`;
+
+  const share = async () => {
+    const ok = await copyText(`I'm on a ${streak}-day streak in Orbit and have finished ${done} tasks ✨`);
+    ui.say(ok ? 'Copied. Paste it anywhere ✨' : "Couldn't copy that");
+  };
 
   return (
     <>
@@ -37,25 +53,24 @@ export function JourneyScreen() {
           </div>
           {weekOffset !== 0 && <button class="btn" onClick={() => setWeekOffset(0)}>This week</button>}
         </div>
+        <button class="btn" onClick={() => void share()}><IconShare size={14} />Share</button>
       </div>
-      <div class="scroll glow-silver">
-        <section aria-label="Milestone orbs" style={{ padding: '18px 14px 20px' }}>
-          <div class="orbrow">
+      <div class="scroll tinted">
+        <section aria-label="Milestones" style={{ padding: '18px 14px 20px' }}>
+          <div class="orbrow" ref={row}>
             {MILESTONES.map((m) => {
               const unlocked = store.data.unlockedMilestones.includes(m.days) || streak >= m.days;
               const isSel = m.days === sel;
               return (
-                <button key={m.days} class="orbbtn" aria-pressed={isSel} aria-label={`${m.name}, ${unlocked ? 'unlocked' : 'locked'}`} onClick={() => setSel(m.days)}>
-                  <span class={isSel && unlocked ? 'fo' : ''} style={{ display: 'flex' }}>
-                    <MilestoneOrb palette={m.palette} size={isSel ? 80 : 52} unlocked={unlocked} selected={isSel} />
-                  </span>
+                <button key={m.days} class="orbbtn" aria-pressed={isSel} aria-label={`${m.name}, ${unlocked ? 'unlocked' : 'locked'}`} title={unlocked ? `${m.name}: click to see it unlock again` : m.name} onClick={() => (setPicked(m.days), setPlays(plays + 1))}>
+                  <StreakIcon icon={m.palette} size={isSel ? 128 : 76} locked={!unlocked} play={isSel ? plays : 0} />
                 </button>
               );
             })}
           </div>
           <div style={{ textAlign: 'center' }}>
             <div class="serif" style={{ fontSize: 22 }}>{chosen.name}</div>
-            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: 'var(--text-3)' }}>
+            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: '#d0d0d8' }}>
               {unlockedChosen ? `${chosen.days} day${chosen.days === 1 ? '' : 's'} · unlocked` : `Reach a ${chosen.days}-day streak`}
             </div>
           </div>
@@ -82,14 +97,17 @@ export function JourneyScreen() {
             </div>
           </section>
           <section class="jcard" aria-label="Moods this week">
-            <div class="jhead"><h2>Mood</h2><span>Best streak {store.data.bestStreak} day{store.data.bestStreak === 1 ? '' : 's'}</span></div>
+            <div class="jhead"><h2>Mood and reflection</h2><span>Best streak {store.data.bestStreak} day{store.data.bestStreak === 1 ? '' : 's'}</span></div>
             <div class="moods">
               {week.map((d) => {
                 const m = store.mood(dayKey(d));
                 const today = isToday(d);
+                const future = dayKey(d) > dayKey(new Date());
                 return (
-                  <div key={dayKey(d)} class={`moodday ${today ? 'today' : ''}`} title={m ? MOOD_LABELS[m.mood] : undefined}>
-                    <span>{m ? MOOD_EMOJIS[m.mood] : ''}</span>
+                  <div key={dayKey(d)} class={`moodday ${today ? 'today' : ''}`}>
+                    <button disabled={future} title={m ? MOOD_LABELS[m.mood] : undefined} aria-label={`${weekdayLong(d)}: ${m ? MOOD_LABELS[m.mood] : future ? 'not yet' : 'add a reflection'}`} onClick={() => ui.set({ reflect: dayKey(d) })}>
+                      {m ? MOOD_EMOJIS[m.mood] : future ? '' : <IconPlus size={12} />}
+                    </button>
                     <b>{weekdayShort(d)[0]}</b>
                   </div>
                 );
@@ -113,59 +131,5 @@ function Meter({ big, value, label, fraction, color, caption }: { big: preact.JS
       <div class="mtrack"><span style={{ width: `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`, background: color }} /></div>
       <div class="mcap">{caption}</div>
     </div>
-  );
-}
-
-export function ReflectionPanel() {
-  useSubscribe(store);
-  const today = new Date();
-  const key = dayKey(today);
-  const saved = store.mood(key);
-  const [mood, setMood] = useState<number | undefined>(saved?.mood);
-  const [well, setWell] = useState(saved?.wentWell ?? '');
-  const [tomorrow, setTomorrow] = useState(saved?.tomorrow ?? '');
-  const [justSaved, setJustSaved] = useState(false);
-  useEffect(() => {
-    // Pick up a reflection saved on another device.
-    if (saved) {
-      setMood(saved.mood);
-      setWell(saved.wentWell);
-      setTomorrow(saved.tomorrow);
-    }
-  }, [saved?.updatedAt]);
-  const changed = mood !== undefined && (!saved || saved.mood !== mood || saved.wentWell !== well.trim() || saved.tomorrow !== tomorrow.trim());
-  const save = () => {
-    if (mood === undefined) return;
-    store.setMood({ mood, wentWell: well.trim(), tomorrow: tomorrow.trim(), updatedAt: isoNow() }, key);
-    setJustSaved(true);
-    setTimeout(() => setJustSaved(false), 1600);
-  };
-  return (
-    <aside class="aside" aria-label="Daily reflection">
-      <div class="asidehead">
-        <span class="asideicon"><IconSmile size={16} /></span>
-        <div style={{ flex: 1 }}>
-          <h2>Daily reflection</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{weekdayLong(today)} {today.getDate()} {monthName(today)}</div>
-        </div>
-      </div>
-      <div role="group" aria-label="Mood" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
-        {MOOD_EMOJIS.map((e, i) => (
-          <button key={e} class={`moodbtn ${mood === i ? 'on' : ''}`} style={{ height: 52 }} aria-pressed={mood === i} aria-label={MOOD_LABELS[i]} onClick={() => setMood(i)}>
-            <span style={{ display: 'inline-block', transform: `scale(${mood === i ? 1.15 : 1})`, transition: 'transform .25s cubic-bezier(.3,1.6,.5,1)' }}>{e}</span>
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: 12, fontWeight: 500, textAlign: 'center', color: '#d9d2fa', minHeight: 15 }}>{mood !== undefined ? MOOD_LABELS[mood] : ''}</div>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--text-2)' }}>
-        What went well?
-        <textarea class="field" rows={3} style={{ resize: 'none' }} value={well} onInput={(e) => setWell((e.target as HTMLTextAreaElement).value)} />
-      </label>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--text-2)' }}>
-        One thing for tomorrow
-        <textarea class="field" rows={2} style={{ resize: 'none' }} value={tomorrow} onInput={(e) => setTomorrow((e.target as HTMLTextAreaElement).value)} />
-      </label>
-      <button class="btn accent big" disabled={!changed && !justSaved} onClick={save}>{justSaved ? 'Saved ✨' : 'Save reflection'}</button>
-    </aside>
   );
 }

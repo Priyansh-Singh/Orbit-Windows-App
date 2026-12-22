@@ -1,32 +1,41 @@
 // The main window: Windows title bar, side menu, the boxed main panel and the boxed side panel.
 // Every screen uses the same shell, as in the week view mockup.
 import { useEffect, useState } from 'preact/hooks';
-import { hideSelf, minimizeSelf, openWindow, toggleMaximizeSelf } from '../bridge';
-import { focus } from '../focus';
+import { closeSelf, minimizeSelf, onMaximized, toggleMaximizeSelf } from '../bridge';
+import { dialText, focus, NOISE_LABEL } from '../focus';
 import { duration } from '../model/day';
 import { store } from '../model/store';
+import { reachedMilestone } from '../model/types';
 import { engine } from '../sync/engine';
-import { finishFocusTask, quit } from '../shell';
+import { finishFocusTask, open } from '../shell';
 import { pendingProposals } from '../sync/proposals';
-import { Check, Confetti, Dial, MilestoneOrb, OrbitLogo, StreakBadges } from './art';
-import { IconCheck, IconCloud, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin } from './icons';
-import { ui, useSubscribe, type Screen } from './state';
+import { Check, Confetti, Dial, OrbitLogo, StreakBadges } from './art';
+import { IconCheck, IconCloud, IconFocus, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin, WinRestore } from './icons';
+import { ui, useEscape, useSubscribe, type Screen } from './state';
 import { PlanScreen } from './plan/PlanScreen';
+import { TaskDetail } from './plan/TaskDetail';
 import { TaskEditor } from './plan/TaskEditor';
 import { TaskMenu } from './plan/TaskMenu';
 import { BrainDump } from './plan/BrainDump';
 import { ClaudePanel } from './ClaudePanel';
+import { FocusScreen } from './FocusScreen';
 import { justDone, ListsScreen } from './ListsScreen';
-import { JourneyScreen, ReflectionPanel } from './JourneyScreen';
+import { JourneyScreen } from './JourneyScreen';
+import { StreakIcon } from './StreakIcon';
+import { STREAK_ICONS } from './streakIcons';
+import { ReflectionDialog, ReflectionPanel } from './Reflection';
 import { SettingsScreen } from './SettingsScreen';
 import { Welcome } from './Welcome';
 
 export function TitleBar() {
   useSubscribe(engine);
   const [, tick] = useState(0);
+  const [maximized, setMaximized] = useState(false);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    let off: (() => void) | undefined;
+    void onMaximized(setMaximized).then((u) => (off = u));
+    return () => (clearInterval(t), off?.());
   }, []);
   const failed = engine.phase === 'failed';
   return (
@@ -42,8 +51,8 @@ export function TitleBar() {
       )}
       <span style={{ display: 'flex' }}>
         <button class="winbtn" aria-label="Minimise" onClick={() => void minimizeSelf()}><WinMin /></button>
-        <button class="winbtn" aria-label="Maximise" onClick={() => void toggleMaximizeSelf()}><WinMax /></button>
-        <button class="winbtn close" aria-label="Close" onClick={() => void (store.settings.closeToTray ? hideSelf() : quit())}><WinClose /></button>
+        <button class="winbtn" aria-label={maximized ? 'Restore' : 'Maximise'} onClick={() => void toggleMaximizeSelf()}>{maximized ? <WinRestore /> : <WinMax />}</button>
+        <button class="winbtn close" aria-label="Close" onClick={() => void closeSelf()}><WinClose /></button>
       </span>
     </header>
   );
@@ -52,21 +61,24 @@ export function TitleBar() {
 const NAV: { id: Screen; label: string; icon: () => preact.JSX.Element }[] = [
   { id: 'plan', label: 'Plan', icon: () => <IconPlan /> },
   { id: 'lists', label: 'To-do lists', icon: () => <IconLists /> },
+  { id: 'focus', label: 'Focus', icon: () => <IconFocus /> },
   { id: 'progress', label: 'Progress', icon: () => <IconProgress /> },
   { id: 'settings', label: 'Settings', icon: () => <IconSettings /> },
 ];
 
 function FocusCard() {
-  useSubscribe(focus);
+  useSubscribe(focus, store);
   const s = focus.state();
   const active = s.phase === 'running' || s.phase === 'paused';
-  const left = Math.ceil(s.remaining / 60);
-  const noise = s.noise === 'off' ? '' : `${s.noise[0].toUpperCase()}${s.noise.slice(1)} noise on`;
-  const subtitle = s.phase === 'finished' ? 'Session done' : s.phase === 'paused' ? 'Paused' : active ? noise || `${left} min left` : duration(s.minutes);
+  const [value, unit] = dialText(s.phase, s.minutes, s.remaining);
+  const noise = s.noise === 'off' ? '' : `${NOISE_LABEL[s.noise]} noise on`;
+  const subtitle = s.phase === 'finished' ? 'Session done ✨' : s.phase === 'paused' ? 'Paused' : active ? noise || `${value} ${unit === 'SECONDS' ? 'sec' : 'min'} left` : duration(s.minutes);
+  const task = s.taskId ? store.task(s.taskId) : undefined;
+  const canFinish = task && s.taskKey && s.phase !== 'idle' && store.statusOf(task, s.taskKey) !== 'done';
   return (
     <section aria-label="Focus" class="card" style={{ padding: '12px 14px 12px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
-      <button style={{ border: 'none', background: 'transparent', padding: 0, display: 'flex' }} aria-label="Open the focus window" onClick={() => void openWindow('mini')}>
-        <Dial size={86} fraction={s.phase === 'idle' ? s.minutes / 60 : Math.min(1, s.remaining / 3600)} value={String(s.phase === 'idle' ? s.minutes : left)} />
+      <button style={{ border: 'none', background: 'transparent', padding: 0, display: 'flex' }} aria-label="Open Focus" onClick={() => ui.set({ screen: 'focus' })}>
+        <Dial size={86} fraction={focus.dialFraction()} value={value} unit={unit === 'SECONDS' ? 'SEC' : 'MIN'} glow={s.phase === 'running'} />
       </button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div class="cap">Focus</div>
@@ -76,12 +88,12 @@ function FocusCard() {
           <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label={s.phase === 'running' ? 'Pause focus' : 'Start focus'} onClick={() => focus.toggle()}>
             {s.phase === 'running' ? <IconPause size={14} /> : <IconPlay size={12} />}
           </button>
-          {s.taskId && active ? (
-            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Finish task" onClick={() => finishFocusTask()}>
+          {canFinish ? (
+            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Finish task" title={`Mark "${task.title}" done`} onClick={() => finishFocusTask()}>
               <IconCheck size={14} />
             </button>
           ) : (
-            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Open the focus window" onClick={() => void openWindow('mini')}>
+            <button class="btn icon" style={{ width: 32, height: 32, background: '#141414' }} aria-label="Open the focus window" title="Keep the timer on top of your other windows" onClick={() => void open('mini')}>
               <IconMini size={14} />
             </button>
           )}
@@ -152,12 +164,18 @@ function Trophy() {
   useSubscribe(store);
   const m = store.pendingTrophy;
   if (!m) return null;
+  return <TrophyDialog m={m} />;
+}
+
+function TrophyDialog({ m }: { m: NonNullable<typeof store.pendingTrophy> }) {
+  useEscape(() => store.dismissTrophy());
   return (
     <div class="scrim" onClick={() => store.dismissTrophy()}>
       <div class="dialog rise" style={{ width: 360, alignItems: 'center', padding: '28px 24px 20px', gap: 10, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-        <MilestoneOrb palette={m.palette} size={112} unlocked selected />
-        <div class="serif" style={{ fontSize: 26, marginTop: 14 }}>{m.name}</div>
-        <div class="cap">{m.days} day{m.days === 1 ? '' : 's'} · unlocked</div>
+        <StreakIcon icon={m.palette} size={230} play={m.days} />
+        <div class="cap">Trophy unlocked</div>
+        <div class="serif" style={{ fontSize: 26 }}>{m.name}</div>
+        <div class="muted" style={{ fontSize: 13 }}>Showing up {store.streak} day{store.streak === 1 ? '' : 's'} in a row</div>
         <button class="btn accent big" style={{ marginTop: 14, width: '100%' }} onClick={() => store.dismissTrophy()}>Keep going</button>
       </div>
     </div>
@@ -168,11 +186,12 @@ export function App() {
   useSubscribe(store, ui, engine);
   const pending = pendingProposals(engine.proposals, store.data);
 
-  if (!store.data.onboarded) {
+  if (!store.data.onboarded || ui.intro) {
     return (
       <div class="app">
         <TitleBar />
-        <Welcome />
+        <Welcome replay={store.data.onboarded} />
+        <Confetti burst={ui.burst} />
       </div>
     );
   }
@@ -188,6 +207,9 @@ export function App() {
       main = <ListsScreen />;
       if (pending.length) aside = <ClaudePanel proposals={pending} />;
       break;
+    case 'focus':
+      main = <FocusScreen />;
+      break;
     case 'progress':
       main = <JourneyScreen />;
       aside = <ReflectionPanel />;
@@ -197,15 +219,20 @@ export function App() {
       break;
   }
 
+  // The Progress screen takes the colour of the furthest milestone reached.
+  const reached = ui.screen === 'progress' ? reachedMilestone(store.data.unlockedMilestones, store.streak) : undefined;
+
   return (
-    <div class="app">
+    <div class={`app ${ui.screen === 'progress' ? 'journey' : ''}`} style={reached ? { '--tint': STREAK_ICONS[reached.palette].tint } : undefined}>
       <TitleBar />
       <div class="body">
         <Nav />
         <main class="panel">{main}</main>
         {aside}
       </div>
+      {ui.detail && <TaskDetail key={ui.detail.id + ui.detail.key} request={ui.detail} />}
       {ui.editor && <TaskEditor request={ui.editor} />}
+      {ui.reflect && <ReflectionDialog key={ui.reflect} day={ui.reflect} />}
       {ui.brainDump && <BrainDump />}
       {ui.menu && <TaskMenu request={ui.menu} />}
       <Trophy />

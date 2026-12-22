@@ -1,12 +1,13 @@
 // Brain dump: type everything on your mind, Orbit turns it into tasks (the iPhone's planner).
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
+import { startVoiceTyping } from '../../bridge';
 import { addDays, dayKey, duration, timeString, weekdayLong } from '../../model/day';
 import { parseBrainDump, PLANNER_MODES, type ParsedTask, type PlannerMode } from '../../model/brainDump';
 import { store } from '../../model/store';
 import { isoNow, newId, TIME_LABEL, type PlanTask } from '../../model/types';
 import { Check, EmojiBadge, PlannerOrb } from '../art';
-import { IconX } from '../icons';
-import { ui } from '../state';
+import { IconMic, IconX } from '../icons';
+import { ui, useAutoFocus, useEscape } from '../state';
 
 const SHORT: Record<PlannerMode, string> = { organize: 'Organize', prioritize: 'Prioritize', planDay: 'Plan my day' };
 
@@ -17,19 +18,26 @@ function meta(t: ParsedTask): string {
 
 export function BrainDump() {
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<PlannerMode>('organize');
+  const [mode, setMode] = useState<PlannerMode>('planDay');
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
-  const area = useRef<HTMLTextAreaElement>(null);
+  const [voiceError, setVoiceError] = useState('');
+  const area = useAutoFocus<HTMLTextAreaElement>();
   const results = useMemo(() => parseBrainDump(text, mode, new Date()), [text, mode]);
   const chosen = results.filter((r) => !excluded.has(r.title.toLowerCase()));
   const close = () => ui.set({ brainDump: false });
 
-  useEffect(() => {
+  useEscape(close);
+
+  /** Windows voice typing writes into the box as you talk, the way the iPhone's Speak button does. */
+  const speak = async () => {
+    setVoiceError('');
     area.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    try {
+      await startVoiceTyping();
+    } catch (e) {
+      setVoiceError(typeof e === 'string' ? e : 'Press Windows + H to speak instead of typing.');
+    }
+  };
 
   const toggle = (t: ParsedTask) => {
     const k = t.title.toLowerCase();
@@ -51,7 +59,9 @@ export function BrainDump() {
     });
     store.addTasks(tasks);
     ui.say(`Added ${tasks.length} to your plan ✨`);
-    close();
+    // Show the first day something was added to.
+    const first = chosen.reduce((a, b) => Math.min(a, b.dayOffset), 6);
+    ui.set({ brainDump: false, screen: 'plan', planMode: 'day', cursor: addDays(new Date(), first) });
   };
 
   const addToList = () => {
@@ -65,7 +75,7 @@ export function BrainDump() {
   const prompt = PLANNER_MODES.find((m) => m.id === mode)!.prompt;
 
   return (
-    <div class="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div class="scrim" onMouseDown={(e) => !text.trim() && e.target === e.currentTarget && close()}>
       <div class="dialog rise" style={{ width: 'min(820px, calc(100vw - 48px))' }} role="dialog" aria-label="Brain dump">
         <div class="dhead">
           <PlannerOrb size={22} />
@@ -82,12 +92,17 @@ export function BrainDump() {
             <textarea ref={area} class="field" style={{ flex: 1, minHeight: 260, fontSize: 13.5 }} placeholder={prompt} value={text}
               onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
               onKeyDown={(e) => e.ctrlKey && e.key === 'Enter' && chosen.length && addToPlan()} aria-label="Everything on your mind" />
+            <div class="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+              <button class="btn" title="Windows voice typing (Windows + H)" onClick={() => void speak()}><IconMic size={14} />Speak</button>
+              <span class={voiceError ? 'error' : 'muted'} style={{ fontSize: 12, lineHeight: 1.45 }}>{voiceError || 'Messy is fine. Try: "call mom, laundry tonight, finish report asap, gym at 6pm"'}</span>
+            </div>
           </div>
           <div style={{ flex: '1 1 0', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, maxHeight: 360, overflowY: 'auto' }}>
             <div class="row" style={{ justifyContent: 'space-between', height: 28 }}>
               <span class="cap">Tasks</span>
               {results.length > 0 && <span class="count">{chosen.length}</span>}
             </div>
+            {!results.length && <div class="muted" style={{ fontSize: 13, lineHeight: 1.5, padding: '8px 2px' }}>Tell me everything you need to do. I'll turn it into a plan.</div>}
             {results.map((t, i) => {
               const on = !excluded.has(t.title.toLowerCase());
               return (
@@ -103,7 +118,7 @@ export function BrainDump() {
         </div>
         <div class="dfoot">
           <button class="btn" disabled={!chosen.length} onClick={addToList}>Add to {store.defaultList?.name ?? 'To-do'}</button>
-          <button class="btn primary" disabled={!chosen.length} onClick={addToPlan}>Add to plan</button>
+          <button class="btn primary" disabled={!chosen.length} onClick={addToPlan}>{chosen.length ? `Add ${chosen.length} to my plan` : 'Add to my plan'}</button>
         </div>
       </div>
     </div>

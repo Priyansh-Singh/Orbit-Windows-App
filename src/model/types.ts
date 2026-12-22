@@ -97,6 +97,10 @@ export interface AppSettings {
   gentleStreaks: boolean;
   haptics: boolean;
   showCompleted: boolean;
+  /** Fold repeating tasks into morning, afternoon and night routines. */
+  groupRoutines: boolean;
+  /** The routines left open, like "morning,week" (routines.ts). */
+  openRoutines: string;
   // Windows only
   reminderStyle: ReminderStyle;
   eveningCheckIn: boolean;
@@ -112,6 +116,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gentleStreaks: true,
   haptics: true,
   showCompleted: true,
+  groupRoutines: true,
+  openRoutines: '',
   reminderStyle: 'toast',
   eveningCheckIn: true,
   closeToTray: true,
@@ -157,6 +163,11 @@ export const MILESTONES: Milestone[] = [
   { days: 100, name: 'Supernova', palette: 6 },
   { days: 365, name: 'Full Orbit', palette: 7 },
 ];
+
+/** The furthest milestone reached so far. It stays when a streak ends, as the unlocked icons do. */
+export function reachedMilestone(unlocked: number[], streak: number): Milestone | undefined {
+  return MILESTONES.filter((m) => unlocked.includes(m.days) || streak >= m.days).pop();
+}
 
 export const COMPLETION_GOALS = [1, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
