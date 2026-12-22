@@ -4,7 +4,7 @@ import { addDays, dayKey, duration, timeString, weekdayLong } from '../../model/
 import { parseBrainDump, PLANNER_MODES, type ParsedTask, type PlannerMode } from '../../model/brainDump';
 import { store } from '../../model/store';
 import { isoNow, newId, TIME_LABEL, type PlanTask } from '../../model/types';
-import { Check, PlannerOrb } from '../art';
+import { Check, EmojiBadge, PlannerOrb } from '../art';
 import { IconX } from '../icons';
 import { ui } from '../state';
 
@@ -88,11 +88,11 @@ export function BrainDump() {
               <span class="cap">Tasks</span>
               {results.length > 0 && <span class="count">{chosen.length}</span>}
             </div>
-            {results.map((t) => {
+            {results.map((t, i) => {
               const on = !excluded.has(t.title.toLowerCase());
               return (
-                <button key={t.key} class="task" style={{ minHeight: 46, background: 'var(--card)', borderColor: 'var(--line)', opacity: on ? 1 : 0.5 }} onClick={() => toggle(t)} aria-pressed={on}>
-                  <span class="badge" style={{ background: '#1f1f22' }}>{t.emoji}</span>
+                <button key={t.key} class={`task ${on ? '' : 'off'}`} style={{ minHeight: 46 }} onClick={() => toggle(t)} aria-pressed={on}>
+                  <EmojiBadge emoji={t.emoji} color={(i * 3 + [...t.title].length) % 10} muted={!on} />
                   <span class="tt"><b>{t.title}</b><small>{meta(t)}</small></span>
                   {(t.priority === 'high' || t.priority === 'low') && <span class={`todpill prio-${t.priority}`} style={{ height: 20, padding: '0 8px' }}>{t.priority}</span>}
                   <Check state={on ? 'done' : undefined} />

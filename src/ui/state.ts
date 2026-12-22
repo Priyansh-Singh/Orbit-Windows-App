@@ -40,13 +40,18 @@ class UIState {
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Omit<UIState, 'set' | 'subscribe' | 'celebrate' | 'say'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'brainDump' | 'menu' | 'burst' | 'listId' | 'toast'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
   }
 
+  private burstTimer: ReturnType<typeof setTimeout> | undefined;
+
   celebrate() {
     this.set({ burst: this.burst + 1 });
+    // Take the confetti away once it has fallen, so nothing is left floating over the text.
+    clearTimeout(this.burstTimer);
+    this.burstTimer = setTimeout(() => this.set({ burst: 0 }), 4500);
   }
 
   /** A short line at the bottom of the window, for things like "Moved to tomorrow". */

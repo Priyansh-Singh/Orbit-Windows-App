@@ -8,10 +8,9 @@ import { addDays, dayKey, duration, timeString, weekdayLong } from '../../model/
 import { store } from '../../model/store';
 import { MOOD_EMOJIS, MOOD_LABELS, TIME_LABEL } from '../../model/types';
 import { remote } from '../../remote';
-import { Check, Dial, dialMinutes, LivingOrb, OrbitLogo, StreakBadges } from '../art';
+import { Check, Dial, dialMinutes, EmojiBadge, LivingOrb, OrbitLogo, StreakBadges } from '../art';
 import { IconCheck, IconPause, IconPlay, IconPlus, IconX } from '../icons';
 import { useSubscribe } from '../state';
-import { taskColors, badgeColor } from '../plan/common';
 
 function useTick(ms: number) {
   const [, set] = useState(0);
@@ -24,7 +23,7 @@ function useTick(ms: number) {
 function Head({ children, onClose }: { children?: preact.ComponentChildren; onClose?: () => void }) {
   return (
     <div class="minihead">
-      <span class="drag" data-tauri-drag-region>
+      <span class="drag" data-tauri-drag-region="deep">
         <OrbitLogo size={14} stroke={2} />
         {children}
       </span>
@@ -107,7 +106,7 @@ export function QuickAdd() {
       if (e.key === 'Escape') void hideSelf();
       if (e.key === 'Tab') (e.preventDefault(), setTarget(target === 'plan' ? 'list' : 'plan'));
     }}>
-      <div class="row" style={{ flexWrap: 'nowrap', padding: '12px 12px 10px', gap: 10, borderBottom: '1px solid var(--line-soft)' }} data-tauri-drag-region>
+      <div class="row" style={{ flexWrap: 'nowrap', padding: '12px 12px 10px', gap: 10, borderBottom: '1px solid var(--line-soft)' }} data-tauri-drag-region="deep">
         <LivingOrb size={20} />
         <input ref={input} class="field" style={{ flex: 1, height: 38, fontSize: 15, border: 'none', background: 'transparent', padding: '0 4px' }} placeholder="Add anything" value={text}
           aria-label="Add anything" onInput={(e) => setText((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
@@ -119,7 +118,7 @@ export function QuickAdd() {
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {parsed.map((t) => (
           <div key={t.key} class="task" style={{ minHeight: 40, background: 'var(--card)', borderColor: 'var(--line)', cursor: 'default' }}>
-            <span class="badge" style={{ background: '#1f1f22' }}>{t.emoji}</span>
+            <EmojiBadge emoji={t.emoji} color={(t.title.length * 3) % 10} />
             <span class="tt">
               <b>{t.title}</b>
               <small>{target === 'plan'
@@ -170,7 +169,7 @@ export function TrayFlyout() {
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {focusing && f && (
           <div class="task" style={{ background: 'var(--chip-selected)', borderColor: 'var(--button-border)', cursor: 'default' }}>
-            <span class="badge" style={{ background: 'rgba(255,255,255,.08)' }}>{f.emoji || '⏳'}</span>
+            <span class="badge" style={{ background: '#2b2545' }}><span>{f.emoji || '⏳'}</span></span>
             <span class="tt"><b>{f.label || 'Focus time'}</b><small>{f.phase === 'paused' ? 'Paused' : `${Math.ceil(remote.remaining() / 60)} min left`}</small></span>
             <button class="iconbtn" aria-label={f.phase === 'running' ? 'Pause' : 'Resume'} onClick={() => remote.send({ type: 'focus.toggle' })}>{f.phase === 'running' ? <IconPause size={13} /> : <IconPlay size={12} />}</button>
           </div>
@@ -178,8 +177,8 @@ export function TrayFlyout() {
         {next && (
           <>
             <div class="cap" style={{ marginTop: 4 }}>Up next</div>
-            <div class="task" style={{ ...taskColors(next.color), cursor: 'default' }}>
-              <span class="badge" style={{ background: badgeColor(next.color) }}>{next.emoji}</span>
+            <div class="task now" style={{ cursor: 'default' }}>
+              <EmojiBadge emoji={next.emoji} color={next.color} />
               <span class="tt"><b>{next.title}</b><small>{next.startMinute !== undefined ? timeString(next.startMinute) : TIME_LABEL[next.timeOfDay]} · {duration(next.minutes)}</small></span>
               {!focusing && <button class="iconbtn" aria-label={`Focus on ${next.title}`} onClick={() => go({ type: 'task.focus', id: next.id, key })}><IconPlay size={12} /></button>}
               <button class="iconbtn" aria-label={`Finish ${next.title}`} onClick={() => remote.send({ type: 'task.done', id: next.id, key })}><Check /></button>
@@ -188,9 +187,10 @@ export function TrayFlyout() {
         )}
         {rest.length > 0 && <div class="cap" style={{ marginTop: 6 }}>Later</div>}
         {rest.map((t) => (
-          <button key={t.id} class="step" style={{ height: 32 }} onClick={() => remote.send({ type: 'task.done', id: t.id, key })}>
+          <button key={t.id} class="step" style={{ height: 36 }} onClick={() => remote.send({ type: 'task.done', id: t.id, key })}>
             <Check small />
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.emoji} {t.title}</span>
+            <EmojiBadge emoji={t.emoji} color={t.color} size={22} />
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#fff', fontWeight: 600 }}>{t.title}</span>
             <span style={{ fontSize: 11, color: 'var(--text-4)' }}>{t.startMinute !== undefined ? timeString(t.startMinute) : ''}</span>
           </button>
         ))}

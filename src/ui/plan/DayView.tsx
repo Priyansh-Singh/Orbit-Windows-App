@@ -1,50 +1,70 @@
-// One day, in time-of-day sections, like the iPhone's Plan tab.
-import { useEffect, useState } from 'preact/hooks';
-import { dayKey, isToday, minuteOfDay, timeString } from '../../model/day';
+// One day, in time-of-day sections, laid out like the iPhone's Plan tab (DayView.swift):
+// a pill per section that folds it away, plain task cards, and a dashed slot to add one.
+import { useState } from 'preact/hooks';
+import { dayKey, duration, isToday, timeString } from '../../model/day';
 import { store } from '../../model/store';
-import { TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type PlanTask, type TimeOfDay } from '../../model/types';
+import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
 import { focus } from '../../focus';
-import { Check } from '../art';
-import { IconMore, IconPlus, TodIcon } from '../icons';
+import { Check, EmojiBadge } from '../art';
+import { IconDown, IconMore, IconPlus, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
-import { badgeColor, matches, openMenu, taskColors, taskMeta, useTaskClicks } from './common';
+import { finish, matches, openMenu } from './common';
 
-function useNow(): Date {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
+export const TOD_PLACEHOLDER: Record<TimeOfDay, string> = {
+  anytime: 'Anytime today works',
+  morning: "What's on your morning list?",
+  afternoon: "What's happening today?",
+  evening: 'End the day your way',
+};
+
+/** "7:50 AM · 20m · 1/3 steps", as the iPhone writes it. */
+function meta(task: PlanTask, key: string, focusing: boolean): string {
+  if (focusing) return 'Focusing now';
+  const parts: string[] = [];
+  if (task.startMinute !== undefined) parts.push(timeString(task.startMinute));
+  parts.push(duration(task.minutes));
+  if (task.subtasks.length) {
+    const done = task.subtasks.filter((s) => store.isSubtaskDone(s.id, task, key)).length;
+    parts.push(`${done}/${task.subtasks.length} steps`);
+  }
+  return parts.join(' · ');
 }
 
-function TaskRow({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; upNext: boolean }) {
+let clickTimer: ReturnType<typeof setTimeout> | undefined;
+
+function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; upNext: boolean }) {
   const status = store.statusOf(task, dateKey);
-  const clicks = useTaskClicks(task, dateKey);
-  const just = store.justDone && store.justDone.id === task.id && store.justDone.key === dateKey && Date.now() - store.justDone.at < 1500;
+  const just = !!store.justDone && store.justDone.id === task.id && store.justDone.key === dateKey && Date.now() - store.justDone.at < 1500;
   const focusing = focus.taskId === task.id && focus.taskKey === dateKey && (focus.phase === 'running' || focus.phase === 'paused');
-  const stepsDone = task.subtasks.filter((s) => store.isSubtaskDone(s.id, task, dateKey)).length;
+  // Click the circle to finish, double-click it to skip (TaskCard in Components.swift). Click the card for its menu.
+  const onCheck = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (e.detail > 1) return;
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => finish(task, dateKey), 230);
+  };
+  const onSkip = (e: MouseEvent) => {
+    e.stopPropagation();
+    clearTimeout(clickTimer);
+    store.toggleSkip(task, dateKey);
+  };
   return (
     <>
-      <div class="trow">
-        <span class="time">{task.startMinute !== undefined ? timeString(task.startMinute) : ''}</span>
-        <button class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} style={taskColors(task.color)} {...clicks}
-          aria-label={`${task.title}${status ? `, ${status}` : ''}`}>
-          <span class="badge" style={{ background: badgeColor(task.color) }}>{task.emoji}</span>
-          <span class="tt">
-            <b>{task.title}</b>
-            <small>
-              {focusing ? 'Focusing now' : taskMeta(task)}
-              {task.subtasks.length > 0 && stepsDone > 0 ? ` · ${stepsDone}/${task.subtasks.length} done` : ''}
-            </small>
-          </span>
-          <span class="more" aria-hidden="true" onClick={(e) => openMenu(task, dateKey, e)} onDblClick={(e) => e.stopPropagation()}>
-            <IconMore size={14} />
-          </span>
-          <Check state={status} ring={!!just} />
+      <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`}
+        onClick={(e) => openMenu(task, dateKey, e)} onContextMenu={(e) => openMenu(task, dateKey, e)}>
+        <EmojiBadge emoji={task.emoji} color={task.color} muted={!!status} />
+        <span class="tt">
+          <b>{task.title}</b>
+          {!status && <small>{meta(task, dateKey, focusing)}</small>}
+        </span>
+        <button class="more" aria-label={`More for ${task.title}`} onClick={(e) => openMenu(task, dateKey, e)}>
+          <IconMore size={14} />
+        </button>
+        <button class="checkbtn" aria-label={status === 'done' ? `Mark ${task.title} not done` : `Finish ${task.title}`} onClick={onCheck} onDblClick={onSkip}>
+          <Check state={status} ring={just} />
         </button>
       </div>
-      {task.subtasks.length > 0 && status !== 'skipped' && (
+      {task.subtasks.length > 0 && !status && upNext && (
         <div class="steps">
           {task.subtasks.map((s) => {
             const done = store.isSubtaskDone(s.id, task, dateKey);
@@ -61,79 +81,62 @@ function TaskRow({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; u
   );
 }
 
-function Section({ tod, tasks, date, upNext, nowMinute }: { tod: TimeOfDay; tasks: PlanTask[]; date: Date; upNext?: string; nowMinute?: number }) {
+function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; date: Date; upNext?: string }) {
+  const [open, setOpen] = useState(true);
   const key = dayKey(date);
-  // The "now" line sits in the section the current time belongs to, before the first task that hasn't started yet.
-  let nowIndex = -1;
-  if (nowMinute !== undefined && tod !== 'anytime' && timeOfDayFromMinute(nowMinute) === tod) {
-    const next = tasks.findIndex((t) => t.startMinute === undefined || t.startMinute > nowMinute);
-    nowIndex = next < 0 ? tasks.length : next;
-  }
   return (
     <section class="section" aria-label={TIME_LABEL[tod]}>
-      <div class="sechead">
-        <span class={`todpill tod-${tod}`}><TodIcon tod={tod} />{TIME_LABEL[tod]}</span>
-        <button class="iconbtn" aria-label={`Add to ${TIME_LABEL[tod].toLowerCase()}`} onClick={() => ui.set({ editor: { day: key, timeOfDay: tod } })}><IconPlus size={13} /></button>
-      </div>
-      {tasks.map((t, i) => (
-        <div key={t.id}>
-          {i === nowIndex && <NowLine minute={nowMinute!} />}
-          <TaskRow task={t} dateKey={key} upNext={t.id === upNext} />
-        </div>
-      ))}
-      {nowIndex === tasks.length && <NowLine minute={nowMinute!} />}
+      <button class={`pill tod-${tod} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <TodIcon tod={tod} size={12} />
+        {TIME_LABEL[tod].toUpperCase()}{all.length ? ` (${all.length})` : ''}
+        <span class="chev"><IconDown size={11} /></span>
+      </button>
+      {open && (
+        <>
+          {visible.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
+          <button class="slot" onClick={() => ui.set({ editor: { day: key, timeOfDay: tod } })}>
+            <span>{TOD_PLACEHOLDER[tod]}</span>
+            <span class="plus"><IconPlus size={11} /></span>
+          </button>
+        </>
+      )}
     </section>
   );
 }
 
-function NowLine({ minute }: { minute: number }) {
-  return (
-    <div class="nowline" aria-hidden="true">
-      <span>{timeString(minute)}</span>
-    </div>
-  );
+function progressText(done: number, skipped: number, total: number): string {
+  if (total > 0 && done + skipped === total) return 'All wrapped up ✨';
+  if (skipped > 0) return `${done} of ${total} done · ${skipped} skipped`;
+  return `${done} of ${total} done`;
 }
 
 export function DayView({ date }: { date: Date }) {
   useSubscribe(store, focus);
-  const now = useNow();
   const key = dayKey(date);
-  const all = store.tasksOn(date);
-  const visible = all.filter((t) => matches(t, ui.search) && (store.settings.showCompleted || store.statusOf(t, key) !== 'done'));
+  const all = store.tasksOn(date).filter((t) => matches(t, ui.search));
   const p = store.dayProgress(date);
-  const today = isToday(date);
-  const upNext = today ? store.upNextId(date) : undefined;
-  const nowMinute = today ? minuteOfDay(now) : undefined;
+  const upNext = isToday(date) ? store.upNextId(date) : undefined;
   const fraction = p.total ? (p.done + p.skipped) / p.total : 0;
 
   return (
-    <>
+    <div class="scroll">
       {p.total > 0 && (
         <div class="progressrow">
-          <span style={{ whiteSpace: 'nowrap' }}>{p.done} of {p.total} done{p.skipped ? ` · ${p.skipped} skipped` : ''}</span>
-          <div class="bar" style={{ flex: 1 }}><div style={{ width: `${Math.round(fraction * 100)}%` }} /></div>
-          <span style={{ whiteSpace: 'nowrap' }}>{Math.round(fraction * 100)}%</span>
+          <div class="capsule"><div style={{ width: `${Math.max(4, Math.round(fraction * 100))}%` }} /></div>
+          <span>{progressText(p.done, p.skipped, p.total)}</span>
         </div>
       )}
-      <div class="scroll">
-        {all.length === 0 ? (
-          <div class="empty">
-            <div class="serif">A clear day</div>
-            <div class="row" style={{ justifyContent: 'center', marginTop: 14 }}>
-              <button class="btn" onClick={() => ui.set({ brainDump: true })}>Brain dump</button>
-              <button class="btn primary" onClick={() => ui.set({ editor: { day: key } })}>New task</button>
-            </div>
-          </div>
-        ) : visible.length === 0 ? (
-          <div class="empty"><div class="serif">Nothing matches</div></div>
-        ) : (
-          TIMES_OF_DAY.map((tod) => {
-            const tasks = visible.filter((t) => t.timeOfDay === tod);
-            if (!tasks.length && tod === 'anytime') return null;
-            return <Section key={tod} tod={tod} tasks={tasks} date={date} upNext={upNext} nowMinute={nowMinute} />;
-          })
-        )}
-      </div>
-    </>
+      {ui.search.trim() && !all.length ? (
+        <div class="empty"><div class="serif">Nothing matches</div></div>
+      ) : (
+        <div class="sections">
+          {TIMES_OF_DAY.map((tod) => {
+            const inSection = all.filter((t) => t.timeOfDay === tod);
+            const visible = store.settings.showCompleted ? inSection : inSection.filter((t) => !store.statusOf(t, key));
+            return <Section key={`${key}-${tod}`} tod={tod} all={inSection} visible={visible} date={date} upNext={upNext} />;
+          })}
+        </div>
+      )}
+    </div>
   );
 }

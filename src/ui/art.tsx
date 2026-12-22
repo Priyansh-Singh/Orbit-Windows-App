@@ -236,14 +236,14 @@ export function Dial({ size, fraction, value, unit = 'MIN', onPointer, label }: 
       <circle cx="100" cy="100" r="70" fill="#0E0C14" />
       {fraction > 0.001 && <circle cx="100" cy="100" r="85" fill="none" stroke="#9B88F6" stroke-width="26.8" stroke-linecap="round" stroke-dasharray={`${dash} 600`} transform="rotate(-90 100 100)" style={{ transition: 'stroke-dasharray .4s ease' }} />}
       <path d={TICKS} stroke="#6E5BD0" stroke-opacity=".75" stroke-width="2" />
-      <g font-family="Inter Variable, Inter, Segoe UI, sans-serif" font-size="14" font-weight="500" fill="#8A8A90" text-anchor="middle">
+      <g font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif" font-size="14" font-weight="500" fill="#8A8A90" text-anchor="middle">
         <text x="100" y="52">60</text>
         <text x="152" y="105">15</text>
         <text x="100" y="158">30</text>
         <text x="48" y="105">45</text>
       </g>
-      <text x="100" y="114" text-anchor="middle" font-family="Fraunces Variable, Fraunces, Georgia, serif" font-size="44" fill="#FFFFFF">{value}</text>
-      <text x="100" y="134" text-anchor="middle" font-family="Inter Variable, Inter, Segoe UI, sans-serif" font-size="13" font-weight="500" letter-spacing="1" fill="#FFFFFF">{unit}</text>
+      <text x="100" y="114" text-anchor="middle" font-family="Orbit Serif Display, Georgia, serif" font-size="44" fill="#FFFFFF">{value}</text>
+      <text x="100" y="134" text-anchor="middle" font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif" font-size="13" font-weight="500" letter-spacing="1" fill="#FFFFFF">{unit}</text>
     </svg>
   );
 }
@@ -334,4 +334,22 @@ export const PASTEL_NAMES = ['Lavender', 'Lime', 'Cream', 'Rose', 'Periwinkle', 
 export function pastel(index: number, alpha = 1): string {
   const c = PASTELS[Math.max(0, Math.min(9, index | 0))] ?? PASTELS[0];
   return alpha >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+}
+
+/** The emoji in a pastel circle (EmojiBadge in Components.swift); dimmed once the task is done or skipped. */
+export function EmojiBadge({ emoji, color, size = 30, muted = false }: { emoji: string; color: number; size?: number; muted?: boolean }) {
+  const c = PASTELS[Math.max(0, Math.min(9, color | 0))] ?? PASTELS[0];
+  const k = muted ? 0.5 : 1;
+  return (
+    <span class={`badge ${muted ? 'muted' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})` }}>
+      <span>{emoji}</span>
+    </span>
+  );
+}
+
+/** A to-do item's badge colour, picked from its id the way the iPhone app does. */
+export function itemColor(id: string): number {
+  let sum = 0;
+  for (const ch of id.toUpperCase()) sum += ch.codePointAt(0) ?? 0;
+  return sum % PASTELS.length;
 }

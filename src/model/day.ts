@@ -63,24 +63,24 @@ export function atMinute(day: Date, minute: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60, 0, 0);
 }
 
+const TIME_FORMAT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const HOUR_FORMAT = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
+
+/** "7:50 AM", or "07:50" where the PC uses a 24-hour clock, like the iPhone app. */
 export function timeString(minute: number): string {
-  const h = Math.floor(minute / 60) % 24;
-  const m = minute % 60;
-  const ap = h >= 12 ? 'pm' : 'am';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${ap}`;
+  const m = ((minute % 1440) + 1440) % 1440;
+  return TIME_FORMAT.format(new Date(2000, 0, 1, Math.floor(m / 60), m % 60));
 }
 
 export function hourLabel(hour: number): string {
-  const ap = hour >= 12 && hour < 24 ? 'pm' : 'am';
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h12} ${ap}`;
+  return HOUR_FORMAT.format(new Date(2000, 0, 1, hour % 24, 0));
 }
 
+/** "20m", "1h", "1h 30m", as the iPhone app writes it. */
 export function duration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes % 60 === 0) return `${minutes / 60} h`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes % 60 === 0) return `${minutes / 60}h`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
