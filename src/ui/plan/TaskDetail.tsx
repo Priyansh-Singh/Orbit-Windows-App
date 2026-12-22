@@ -3,10 +3,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { draftFromTask } from '../../model/draft';
 import { addDays, dateFromKey, dayKey, fullTitle, longDuration, repeatSentence, shortTitle, startOfWeek, timeString } from '../../model/day';
 import { store } from '../../model/store';
-import { newId, TIME_LABEL, type PlanTask } from '../../model/types';
+import { newId, TIME_LABEL, type PlanTask, type Subtask } from '../../model/types';
 import { focus } from '../../focus';
 import { focusOn } from '../../shell';
 import { Check, pastel } from '../art';
+import { BreakItDown } from '../GeminiSetup';
 import { IconCheck, IconDown, IconInbox, IconNot, IconPlan, IconRepeat, IconStart, IconUndo, TodIcon } from '../icons';
 import { Dialog, Menu, under, type At } from '../menu';
 import { Calendar, SheetHead, StepInput } from '../sheet';
@@ -90,6 +91,12 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
     setStep('');
   };
 
+  // The task as it is by then: it may have changed on the iPhone since.
+  const changeSteps = (change: (steps: Subtask[]) => Subtask[]) => {
+    const now = store.task(id);
+    if (now) store.updateTask({ ...now, subtasks: change(now.subtasks) });
+  };
+
   return (
     <Dialog key="card" label={task.title} width="min(440px, calc(100vw - 48px))" tint={pastel(task.color)} guard={!!step.trim()} onClose={close}>
       <div class="shead">
@@ -131,8 +138,10 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
             <StepInput value={step} placeholder="Add a tiny step" onInput={setStep} onAdd={addStep} />
           </div>
         )}
-        {task.notes && <div class="scard pad notes">{task.notes}</div>}
         {!task.subtasks.length && <StepInput value={step} placeholder="Feeling stuck? Add a tiny first step" onInput={setStep} onAdd={addStep} />}
+        <BreakItDown title={task.title} minutes={task.minutes} steps={task.subtasks}
+          onAdd={(steps) => changeSteps((now) => [...now, ...steps])} onUndo={(ids) => changeSteps((now) => now.filter((s) => !ids.has(s.id)))} />
+        {task.notes && <div class="scard pad notes">{task.notes}</div>}
       </div>
       {lists && (
         <Menu at={lists} onClose={() => setLists(null)}>

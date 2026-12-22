@@ -2,11 +2,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { appVersion, isLaunchAtLogin, openUrl, setCloseToTray, setLaunchAtLogin } from '../bridge';
 import { focus, NOISE_KINDS, NOISE_LABEL } from '../focus';
+import { gemini } from '../gemini';
 import { store } from '../model/store';
 import type { AppSettings } from '../model/types';
 import { quickAddShortcut, registerQuickAdd } from '../shell';
 import { engine } from '../sync/engine';
 import { setNoise } from './FocusScreen';
+import { GeminiConnect } from './GeminiSetup';
 import { GitHubConnect } from './GitHubConnect';
 import { IconCloud, IconKey, IconRefresh, IconSpark, IconTrash } from './icons';
 import { Confirm } from './menu';
@@ -81,6 +83,30 @@ function SyncGroup() {
   );
 }
 
+function GeminiGroup() {
+  useSubscribe(gemini);
+  const [connecting, setConnecting] = useState(false);
+  const done = () => setConnecting(false);
+  return (
+    <div class="sgroup">
+      <h3>Planning help</h3>
+      {connecting ? (
+        <div class="srow" style={{ flexDirection: 'column', alignItems: 'stretch', padding: 14 }}><GeminiConnect onDone={done} onCancel={done} /></div>
+      ) : (
+        <div class="srow">
+          <IconSpark size={18} />
+          <div class="sl">
+            <b>{gemini.isOn ? 'Gemini is on' : 'Plan with Gemini'}</b>
+            <small>{gemini.isOn ? 'It plans your brain dumps and breaks tasks down. Only those are sent to Google.' : "Google's AI plans your brain dumps and breaks tasks into tiny steps, with your own free key."}</small>
+          </div>
+          <button class={`btn ${gemini.isOn ? '' : 'primary'}`} aria-label={gemini.isOn ? 'Change the Gemini key' : 'Set up Gemini'} onClick={() => setConnecting(true)}>{gemini.isOn ? <><IconKey size={13} />Change key</> : 'Set up'}</button>
+          {gemini.isOn && <button class="btn danger" aria-label="Turn off Gemini" title="Turns Gemini off and forgets the key" onClick={() => void gemini.turnOff()}>Turn off</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   useSubscribe(store, focus);
   const s = store.settings;
@@ -112,6 +138,7 @@ export function SettingsScreen() {
           </div>
 
           <SyncGroup />
+          <GeminiGroup />
 
           <div class="sgroup">
             <h3>Reminders</h3>
@@ -192,6 +219,7 @@ export function SettingsScreen() {
             focus.reset();
             focus.detach();
             await engine.disconnect();
+            await gemini.turnOff();
             await store.resetEverything();
             ui.set({ screen: 'plan', planMode: 'day', cursor: new Date(), listId: null });
           }} />

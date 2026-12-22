@@ -1,5 +1,5 @@
 //! Orbit for Windows: the native side. The app itself is the web view (see ../src);
-//! this file gives it files in %APPDATA%, the GitHub token in Windows Credential Manager,
+//! this file gives it files in %APPDATA%, the GitHub token and Gemini key in Windows Credential Manager,
 //! the tray icon, the small always-on-top windows and start-up with Windows.
 
 use std::{
@@ -78,60 +78,62 @@ fn remove_data_file(app: AppHandle, name: String) -> Result<(), String> {
     }
 }
 
-// MARK: The GitHub token, kept in Windows Credential Manager
+// MARK: The GitHub token and the Gemini key, kept in Windows Credential Manager
+
+const GITHUB_TOKEN: &str = "github-token";
+const GEMINI_KEY: &str = "gemini-key";
 
 #[cfg(windows)]
-mod token {
+mod secret {
     const SERVICE: &str = "Orbit for Windows";
-    const USER: &str = "github-token";
 
-    fn entry() -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, USER).map_err(|e| e.to_string())
+    fn entry(name: &str) -> Result<keyring::Entry, String> {
+        keyring::Entry::new(SERVICE, name).map_err(|e| e.to_string())
     }
 
-    pub fn get(_app: &tauri::AppHandle) -> Result<Option<String>, String> {
-        match entry()?.get_password() {
+    pub fn get(_app: &tauri::AppHandle, name: &str) -> Result<Option<String>, String> {
+        match entry(name)?.get_password() {
             Ok(t) => Ok(Some(t)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
         }
     }
 
-    pub fn set(_app: &tauri::AppHandle, token: &str) -> Result<(), String> {
-        entry()?.set_password(token).map_err(|e| e.to_string())
+    pub fn set(_app: &tauri::AppHandle, name: &str, value: &str) -> Result<(), String> {
+        entry(name)?.set_password(value).map_err(|e| e.to_string())
     }
 
-    pub fn delete(_app: &tauri::AppHandle) -> Result<(), String> {
-        match entry()?.delete_credential() {
+    pub fn delete(_app: &tauri::AppHandle, name: &str) -> Result<(), String> {
+        match entry(name)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
     }
 }
 
-/// Elsewhere (only used while developing on Linux or macOS) the token goes in a private file.
+/// Elsewhere (only used while developing on Linux or macOS) they go in private files.
 #[cfg(not(windows))]
-mod token {
+mod secret {
     use std::fs;
     use tauri::Manager;
 
-    fn path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    fn path(app: &tauri::AppHandle, name: &str) -> Result<std::path::PathBuf, String> {
         let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        Ok(dir.join("github-token"))
+        Ok(dir.join(name))
     }
 
-    pub fn get(app: &tauri::AppHandle) -> Result<Option<String>, String> {
-        match fs::read_to_string(path(app)?) {
+    pub fn get(app: &tauri::AppHandle, name: &str) -> Result<Option<String>, String> {
+        match fs::read_to_string(path(app, name)?) {
             Ok(t) => Ok(Some(t)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.to_string()),
         }
     }
 
-    pub fn set(app: &tauri::AppHandle, token: &str) -> Result<(), String> {
-        let p = path(app)?;
-        fs::write(&p, token).map_err(|e| e.to_string())?;
+    pub fn set(app: &tauri::AppHandle, name: &str, value: &str) -> Result<(), String> {
+        let p = path(app, name)?;
+        fs::write(&p, value).map_err(|e| e.to_string())?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -140,8 +142,8 @@ mod token {
         Ok(())
     }
 
-    pub fn delete(app: &tauri::AppHandle) -> Result<(), String> {
-        match fs::remove_file(path(app)?) {
+    pub fn delete(app: &tauri::AppHandle, name: &str) -> Result<(), String> {
+        match fs::remove_file(path(app, name)?) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e.to_string()),
@@ -151,17 +153,32 @@ mod token {
 
 #[tauri::command]
 fn token_get(app: AppHandle) -> Result<Option<String>, String> {
-    token::get(&app)
+    secret::get(&app, GITHUB_TOKEN)
 }
 
 #[tauri::command]
 fn token_set(app: AppHandle, token: String) -> Result<(), String> {
-    token::set(&app, token.trim())
+    secret::set(&app, GITHUB_TOKEN, token.trim())
 }
 
 #[tauri::command]
 fn token_delete(app: AppHandle) -> Result<(), String> {
-    token::delete(&app)
+    secret::delete(&app, GITHUB_TOKEN)
+}
+
+#[tauri::command]
+fn gemini_key_get(app: AppHandle) -> Result<Option<String>, String> {
+    secret::get(&app, GEMINI_KEY)
+}
+
+#[tauri::command]
+fn gemini_key_set(app: AppHandle, key: String) -> Result<(), String> {
+    secret::set(&app, GEMINI_KEY, key.trim())
+}
+
+#[tauri::command]
+fn gemini_key_delete(app: AppHandle) -> Result<(), String> {
+    secret::delete(&app, GEMINI_KEY)
 }
 
 // MARK: The PC
@@ -507,6 +524,9 @@ pub fn run() {
             token_get,
             token_set,
             token_delete,
+            gemini_key_get,
+            gemini_key_set,
+            gemini_key_delete,
             device_name,
             open_link,
             set_tray_tooltip,

@@ -62,6 +62,23 @@ export async function deleteToken(): Promise<void> {
   localStorage.removeItem('orbit:token');
 }
 
+// MARK: The Gemini key, kept the same way
+
+export async function getGeminiKey(): Promise<string | null> {
+  if (isTauri) return invoke<string | null>('gemini_key_get');
+  return localStorage.getItem('orbit:gemini-key');
+}
+
+export async function setGeminiKey(key: string): Promise<void> {
+  if (isTauri) return invoke('gemini_key_set', { key });
+  localStorage.setItem('orbit:gemini-key', key);
+}
+
+export async function deleteGeminiKey(): Promise<void> {
+  if (isTauri) return invoke('gemini_key_delete');
+  localStorage.removeItem('orbit:gemini-key');
+}
+
 export async function deviceName(): Promise<string> {
   if (isTauri) return invoke<string>('device_name');
   return 'Browser preview';

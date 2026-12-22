@@ -8,6 +8,7 @@ import { isRoutine, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
 import { DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
 import { EmojiBadge, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { BreakItDown } from '../GeminiSetup';
 import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '../icons';
 import { Menu, under, type At } from '../menu';
 import { Calendar, DURATIONS, SheetHead, SheetRow, StepsField } from '../sheet';
@@ -180,6 +181,9 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
           <div class="scard pad">
             <div class="stephead"><span>Tiny steps</span></div>
             <StepsField steps={draft.steps} draft={step} onSteps={(steps) => set({ steps })} onDraft={setStep} />
+            <BreakItDown title={draft.title} minutes={draft.minutes} steps={draft.steps}
+              onAdd={(steps) => (setTouched(true), setDraft((d) => ({ ...d, steps: [...d.steps, ...steps] })))}
+              onUndo={(ids) => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => !ids.has(s.id)) }))} />
           </div>
           <textarea class="scard notesfield" rows={3} placeholder="Anything to remember?" value={draft.notes} aria-label="Notes" onInput={(e) => set({ notes: (e.target as HTMLTextAreaElement).value })} />
           {!isNew && <button type="button" class="scard deletebtn" onClick={(e) => setMenu({ kind: 'delete', at: { ...under(e), x: e.clientX || under(e).x } })}>Delete task</button>}
