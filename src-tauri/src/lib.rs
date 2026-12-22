@@ -343,7 +343,7 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
             "mini" => "Orbit focus",
             "quick" => "Orbit quick add",
             "toast" => "Orbit reminder",
-            _ => "Orbit",
+            _ => "Orbit tray",
         })
         .inner_size(w, h)
         .resizable(false)

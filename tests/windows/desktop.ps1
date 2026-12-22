@@ -30,6 +30,8 @@ public static class Desk {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  public static long Find(string name) { return FindWindow(name, null).ToInt64(); }
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
   static Desk() { SetProcessDPIAware(); }
 
@@ -50,11 +52,11 @@ public static class Desk {
     }, IntPtr.Zero);
     return list;
   }
-  public static void Click(int x, int y) {
+  public static void Click(int x, int y, bool right) {
     SetCursorPos(x - 3, y); System.Threading.Thread.Sleep(60);
     SetCursorPos(x, y); System.Threading.Thread.Sleep(120);
-    mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
-    mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+    mouse_event(right ? 8u : 2u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60);
+    mouse_event(right ? 16u : 4u, 0, 0, 0, UIntPtr.Zero);
   }
   public static void Keys(byte[] keys) {
     foreach (var k in keys) { keybd_event(k, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(30); }
@@ -104,7 +106,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
         $out.x = $a.X; $out.y = $a.Y; $out.w = $a.Width; $out.h = $a.Height
       }
-      'click' { [Desk]::Click([int]$c.x, [int]$c.y) }
+      'click' { [Desk]::Click([int]$c.x, [int]$c.y, [bool]$c.right) }
+      'find' { $out.handle = [Desk]::Find($c.class) }
       'things' { $out.things = @(Get-Things ([long]$c.handle)) }
       'type' { [Desk]::Type($c.text) }
       'keys' { [Desk]::Keys([byte[]]$c.keys) }

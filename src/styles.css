@@ -94,6 +94,7 @@ a { color: var(--hint); }
 .aside h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 20px; }
 .asidehead { display: flex; align-items: center; gap: 10px; }
 .asideicon { width: 30px; height: 30px; border-radius: 15px; background: var(--chip-selected); display: flex; align-items: center; justify-content: center; flex: none; }
+@media (max-height: 640px) { .focusscreen { gap: 10px; padding-top: 10px; } }
 @media (max-width: 1180px) { .aside { flex-basis: 252px; } .nav { flex-basis: 214px; } }
 
 /* Controls */
@@ -253,6 +254,7 @@ select.field option { background: var(--raised); }
 
 /* Focus (FocusView.swift) */
 .focusscreen { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: 22px 18px 30px; }
+.focusscreen .dial { width: clamp(170px, 42vh, 360px); height: clamp(170px, 42vh, 360px); }
 .ftitle { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; text-align: center; max-width: 560px; }
 .fbuttons { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
 .fmain { height: 48px; padding: 0 28px; border: none; border-radius: 24px; background: #2f2929; color: #fff; font-size: 15.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 12px; max-width: 440px; }
@@ -356,8 +358,9 @@ select.field option { background: var(--raised); }
 .sugg { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Journey (JourneyView.swift) */
-.orbrow { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; min-height: 128px; }
-.orbbtn { width: 84px; height: 124px; border: none; border-radius: 12px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0; }
+.orbrow { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 128px; }
+.orbbtn { flex: 0 1 84px; min-width: 0; height: 124px; border: none; border-radius: 12px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0; }
+.orbbtn[aria-pressed="true"] { flex: none; width: 84px; }
 .orbbtn:hover { background: #121214; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
 .stat .v { font-family: var(--serif); font-size: 23px; }

@@ -102,7 +102,7 @@ export function FocusScreen() {
             </div>
           )}
         </div>
-        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{today ? `${duration(today)} focused today` : 'Drag the ring to set your time'}</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{today ? `${duration(today)} focused today` : settable ? 'Drag the ring to set your time' : 'Every minute counts'}</div>
       </div>
       {menu?.kind === 'sound' && <SoundMenu at={menu.at} onClose={() => setMenu(null)} />}
       {menu?.kind === 'task' && <TaskPicker at={menu.at} onClose={() => setMenu(null)} />}

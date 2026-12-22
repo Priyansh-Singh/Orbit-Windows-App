@@ -103,6 +103,23 @@ async function click(title, name, { last = false } = {}) {
   await desk('click', { x: t.x, y: t.y });
   await sleep(350);
 }
+/** Clicks Orbit's tray icon, opening the "hidden icons" corner first if Windows put it there. */
+async function clickTray(right = false) {
+  const inside = async (cls) => {
+    const { handle } = await desk('find', { class: cls });
+    return handle ? (await desk('things', { handle })).things : [];
+  };
+  const icon = (list) => list.find((t) => t.seen && /^Orbit( ·|$)/.test(t.name) && /Button|ListItem|Custom/.test(t.type) && !/running window/.test(t.name));
+  const corner = 'TopLevelWindowForOverflowXamlIsland';
+  let t = icon(await inside(corner));
+  if (!t) {
+    const more = (await inside('Shell_TrayWnd')).find((x) => x.seen && /hidden icons/i.test(x.name));
+    if (!more) throw new Error(`no hidden icons button: ${JSON.stringify((await inside('Shell_TrayWnd')).map((x) => x.name))}`);
+    await desk('click', { x: more.x, y: more.y });
+    t = await until('Orbit has no tray icon', async () => icon(await inside(corner)));
+  }
+  await desk('click', { x: t.x, y: t.y, right });
+}
 const press = (...keys) => desk('keys', { keys: keys.map((k) => VK[k]) });
 const saved = () => JSON.parse(readFileSync(join(DATA, 'orbit-data.json'), 'utf8'));
 
@@ -262,6 +279,23 @@ const run = {
       await until('the window never came back', () => shown('Orbit'), 15_000);
       await titleBarWorks('after the tray');
     });
+    await check('The tray icon opens and closes its panel', async () => {
+      await clickTray();
+      await until('no tray panel', () => shown('Orbit tray'), 15_000);
+      await see('Orbit tray', 'Open Orbit');
+      await sleep(500);
+      await screenshot('tray');
+      const w = await win('Orbit');
+      await desk('click', { x: w.x + 300, y: w.y + 17 });
+      await until('the panel stayed open', async () => !(await shown('Orbit tray')));
+      await clickTray();
+      await until('no tray panel the second time', () => shown('Orbit tray'));
+      await click('Orbit tray', 'Quick add');
+      await until('no quick add window', () => shown('Orbit quick add'));
+      await sleep(500);
+      await press('escape');
+    });
+    await titleBarWorks('after using the tray icon');
     await check('Alt + F4 goes to the tray too', async () => {
       await desk('show', { handle: (await win('Orbit')).handle, how: 5 });
       await sleep(400);
@@ -269,6 +303,11 @@ const run = {
       await until('the window stayed open', async () => !(await shown('Orbit')));
       await sleep(800);
       if (app.gone) throw new Error('Orbit quit');
+    });
+    await check('Quit in the tray panel quits', async () => {
+      await clickTray();
+      await click('Orbit tray', 'Quit');
+      await until('Orbit is still running', () => app.gone, 12_000);
     });
     await stop();
   },
