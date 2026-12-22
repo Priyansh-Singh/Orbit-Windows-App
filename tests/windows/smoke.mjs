@@ -249,16 +249,6 @@ const run = {
       await press('escape');
       await gone('Orbit', 'Two pages is enough');
     });
-    await check('Speak opens Windows voice typing without upsetting Orbit', async () => {
-      await click('Orbit', 'Brain dump');
-      await click('Orbit', 'Speak');
-      await sleep(2500);
-      await screenshot('speak');
-      await press('escape');
-      await sleep(500);
-      if (named(await things('Orbit'), 'Speak')) await press('escape');
-      await gone('Orbit', 'Speak');
-    });
 
     console.log('\nIn the tray');
     await check('A focus session keeps going, and is counted, with Orbit closed to the tray', async () => {
@@ -352,6 +342,22 @@ const run = {
     });
     await stop();
   },
+};
+
+// Last of all, because Windows leaves its voice typing box on top of everything.
+run.speak = async () => {
+  console.log('\nBrain dump');
+  seed();
+  await ready();
+  await check('Speak opens Windows voice typing with the cursor in the box', async () => {
+    await click('Orbit', 'Brain dump');
+    await click('Orbit', 'Speak');
+    await sleep(2500);
+    await screenshot('speak');
+    await desk('type', { text: 'call mom tomorrow' });
+    await see('Orbit', /^Call mom Tomorrow/);
+  });
+  await stop();
 };
 
 for (const part of Object.values(run)) {
