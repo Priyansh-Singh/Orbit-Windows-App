@@ -96,7 +96,7 @@ a { color: var(--hint); }
 .aside h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 20px; }
 .asidehead { display: flex; align-items: center; gap: 10px; }
 .asideicon { width: 30px; height: 30px; border-radius: 15px; background: var(--chip-selected); display: flex; align-items: center; justify-content: center; flex: none; }
-@media (max-height: 640px) { .focusscreen { gap: 10px; padding-top: 10px; } }
+
 @media (max-width: 1180px) { .aside { flex-basis: 252px; } .nav { flex-basis: 214px; } }
 
 /* Controls */
@@ -253,6 +253,10 @@ select.field option { background: var(--raised); }
 /* Sheets (Menus.swift): round buttons on top, rounded cards, rows that open underneath */
 .dialog.tinted, .dialog.editor { border-radius: 26px; }
 .dialog.tinted { background: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 38%, var(--sheet)) 0, color-mix(in srgb, var(--tint) 20%, var(--sheet)) 150px, var(--sheet) 350px); }
+/* A slim scrollbar that keeps clear of the round corners. */
+.dialog::-webkit-scrollbar { width: 8px; }
+.dialog::-webkit-scrollbar-track { margin: 24px 0; background: transparent; }
+.dialog::-webkit-scrollbar-thumb { border: 2px solid transparent; background: rgba(255,255,255,.2); background-clip: content-box; }
 .dialog.editor { width: min(480px, calc(100vw - 48px)); }
 .shead { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
 .editor .shead { position: sticky; top: 0; z-index: 2; background: var(--sheet); }
@@ -361,6 +365,14 @@ select.field option { background: var(--raised); }
 .fring.resting { filter: saturate(.55); }
 .femoji { width: 120px; height: 120px; display: grid; place-items: center; font-size: 56px; line-height: 1; }
 .resting .femoji { opacity: .75; }
+/* The ring's picture has room for its glow around it; the clock can move into that. */
+.focusscreen .fring { margin: -1.5vh 0; }
+@media (max-height: 640px) {
+  .focusscreen { gap: 8px; padding: 10px 18px 14px; }
+  .focusscreen .fring { width: 34vh; height: 34vh; }
+  .focusscreen .fclock { font-size: 36px; }
+  .focusscreen .ftitle { gap: 2px; min-height: 0; }
+}
 .session { display: flex; align-items: center; justify-content: center; }
 .session .side { width: 96px; height: 46px; border: none; border-radius: 23px; background: transparent; font-size: 14.5px; font-weight: 600; }
 .session .side:hover { background: rgba(255,255,255,.07); }
