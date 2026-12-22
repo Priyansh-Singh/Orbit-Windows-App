@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main, claude/gemini-planner]
+    branches: [main]
     paths-ignore:
       - "README.md"
 
@@ -37,9 +37,6 @@ jobs:
       - name: Logic tests (sync, merge, brain dump)
         run: npm test
 
-      - name: TEMP wire
-        run: WIRE=1 npx vitest run tests/wire.test.ts; cat wire.log
-
       - name: Build the installer
         run: npx tauri build --config "{\"version\":\"0.1.${{ github.run_number }}\"}"
 
@@ -47,7 +44,6 @@ jobs:
         timeout-minutes: 12
         env:
           ORBIT_SMOKE: "1"
-          ORBIT_SMOKE_SHOTS: log
         run: node tests/windows/smoke.mjs
 
       - uses: actions/upload-artifact@v4
