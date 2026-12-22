@@ -68,6 +68,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     $c = $line | ConvertFrom-Json
     $out = @{ ok = $true }
     switch ($c.cmd) {
+      'pids' { $out.pids = @(Get-Process -Name $c.name -ErrorAction SilentlyContinue | Sort-Object StartTime | ForEach-Object { $_.Id }) }
       'windows' { $out.windows = @([Desk]::Windows([uint32]$c.pid)) }
       'screen' {
         $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea

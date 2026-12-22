@@ -25,6 +25,8 @@ jobs:
           sleep 15
           ls "$LOCALAPPDATA/Orbit"
           powershell -Command "Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' | Select-Object name,pv | Format-Table | Out-String"
+      - name: Probe
+        run: node tests/windows/probe.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
       - name: Smoke
         env:
           ORBIT_SMOKE: "1"

@@ -7,7 +7,7 @@
 // unless ORBIT_SMOKE=1 (GitHub Actions sets it).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const EXE = resolve(process.argv[2] ?? 'src-tauri/target/release/orbit.exe');
@@ -52,19 +52,27 @@ async function screenshot(name) {
 let app;
 const pages = new Map();
 
-function start(...args) {
-  const child = spawn(EXE, args, {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*` },
-    stdio: 'ignore',
-  });
-  child.on('exit', () => (child.gone = true));
-  return child;
+const NAME = basename(EXE, '.exe');
+const running = async () => (await desk('pids', { name: NAME })).pids;
+
+/** Starts Orbit as an ordinary user would. WebView2 ignores the DevTools switch in a process that runs as
+ *  administrator, which everything on a GitHub runner does, so `runas` drops those rights first. */
+async function launch() {
+  const cmd = join(process.env.TEMP, 'orbit-smoke.cmd');
+  writeFileSync(cmd, `@echo off\r\nset WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${PORT} --remote-allow-origins=*\r\nstart "" "${EXE}"\r\n`);
+  spawnSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'inherit' });
+}
+
+async function start() {
+  await launch();
+  const pid = await until('Orbit never started', async () => (await running())[0], 20_000);
+  return { pid };
 }
 
 async function stop() {
   for (const p of pages.values()) p.ws.close();
   pages.clear();
-  if (app && !app.gone) spawnSync('taskkill', ['/PID', String(app.pid), '/T', '/F']);
+  spawnSync('taskkill', ['/IM', basename(EXE), '/T', '/F']);
   await sleep(1500);
 }
 
@@ -106,7 +114,7 @@ async function page(kind, ms = 20_000) {
   }
   const found = await targets().then((l) => l.map((x) => `${x.type} ${x.url}`).join(', ') || 'none', (e) => `${e.message} ${e.cause?.message ?? ''}`);
   const windows = (await desk('windows', { pid: app.pid })).windows.map((w) => `${w.title}${w.visible ? '' : ' (hidden)'}`).join(', ');
-  throw new Error(`the ${kind} window has no page. Pages: ${found}. Windows: ${windows || 'none'}. ${app.gone ? 'Orbit has quit.' : 'Orbit is running.'}`);
+  throw new Error(`the ${kind} window has no page. Pages: ${found}. Windows: ${windows || 'none'}. ${(await running()).length ? 'Orbit is running.' : 'Orbit has quit.'}`);
 }
 
 async function until(what, f, ms = 8000) {
@@ -204,7 +212,7 @@ const run = {
   async window() {
     console.log('\nThe main window');
     seed();
-    app = start();
+    app = await start();
     const main = await mainReady();
     await screenshot('start');
     await check('The whole window, title bar included, fits on the screen', async () => {
@@ -260,14 +268,14 @@ const run = {
       await realClick('Orbit', main, '.titlebar .winbtn.close');
       await until('the window stayed open', async () => !(await win('Orbit')).visible);
       await sleep(1000);
-      if (app.gone) throw new Error('Orbit quit');
+      if (!(await running()).includes(app.pid)) throw new Error('Orbit quit');
     });
     await check('Timers keep time while Orbit is in the tray', async () => {
       const n = await main.js(`new Promise((r) => { let n = 0; const t = setInterval(() => n++, 100); setTimeout(() => (clearInterval(t), r(n)), 4000); })`);
       if (n < 30) throw new Error(`a 100 ms timer ran ${n} times in 4 seconds`);
     });
     await check('Opening Orbit again brings the window back', async () => {
-      start();
+      await launch();
       await until('the window never came back', async () => (await win('Orbit')).visible, 12_000);
     });
     await stop();
@@ -276,7 +284,7 @@ const run = {
   async reminder() {
     console.log('\nA reminder pops up');
     seed({ remindIn: 5 });
-    app = start();
+    app = await start();
     await mainReady();
     const w = await win('Orbit');
     const s = await desk('screen');
@@ -294,7 +302,7 @@ const run = {
   async quitOnClose() {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });
-    app = start();
+    app = await start();
     const main = await mainReady();
     const w = await win('Orbit');
     const s = await desk('screen');
@@ -302,7 +310,7 @@ const run = {
     await sleep(500);
     await check('Close quits Orbit', async () => {
       await realClick('Orbit', main, '.titlebar .winbtn.close');
-      await until('Orbit is still running', () => app.gone, 10_000);
+      await until('Orbit is still running', async () => !(await running()).length, 12_000);
     });
     await stop();
   },
