@@ -1,6 +1,7 @@
 // The plan: a toolbar and a day, week or month view inside the boxed main panel.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, isToday, monthName, startOfWeek, weekdayLong } from '../../model/day';
+import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { PlannerOrb } from '../art';
 import { IconEye, IconLeft, IconLists, IconMore, IconPlan, IconPlus, IconRight, IconSettings, IconSmile } from '../icons';
@@ -90,7 +91,7 @@ function Toolbar() {
         ui.set({ cursor: step(ui.planMode, ui.cursor, 1) });
       } else if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
-        ui.set({ editor: { day: dayKey(ui.cursor) } });
+        ui.set({ quick: draftForDay(dayKey(ui.cursor)) });
       } else if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 't') {
         ui.set({ cursor: new Date() });
       } else if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && ['d', 'w', 'm'].includes(e.key.toLowerCase())) {
@@ -125,7 +126,7 @@ function Toolbar() {
           onInput={(e) => ui.set({ search: (e.target as HTMLInputElement).value })}
           onKeyDown={(e) => e.key === 'Escape' && (ui.set({ search: '' }), (e.target as HTMLInputElement).blur())} />
         <button class="btn" onClick={() => ui.set({ brainDump: true })}><PlannerOrb size={16} />Brain dump</button>
-        <button class="btn primary" onClick={() => ui.set({ editor: { day: dayKey(ui.cursor) } })}><IconPlus size={13} />New task</button>
+        <button class="btn primary" onClick={() => ui.set({ quick: draftForDay(dayKey(ui.cursor)) })}><IconPlus size={13} />New task</button>
         <button class="btn icon" aria-label="More" aria-haspopup="menu" onClick={(e) => setMore(under(e, 'right'))}><IconMore size={14} /></button>
       </div>
       {more && <MoreMenu at={more} onClose={() => setMore(null)} />}

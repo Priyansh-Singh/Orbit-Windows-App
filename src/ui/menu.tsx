@@ -7,12 +7,20 @@ import { useEscape } from './state';
 export interface At {
   x: number;
   y: number;
+  /** Opens upwards, with its bottom edge at `y`. */
+  up?: boolean;
 }
 
 /** Just under a button, lined up with its left or right edge. */
 export function under(e: { currentTarget: EventTarget | null }, side: 'left' | 'right' = 'left'): At {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
   return { x: side === 'left' ? r.left : r.right - 220, y: r.bottom + 6 };
+}
+
+/** Just above a button, for one near the bottom of the window. */
+export function above(e: { currentTarget: EventTarget | null }): At {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: r.left, y: r.top - 6, up: true };
 }
 
 export function Menu({ at, onClose, head, width, children }: { at: At; onClose: () => void; head?: string; width?: number; children: ComponentChildren }) {
@@ -24,7 +32,7 @@ export function Menu({ at, onClose, head, width, children }: { at: At; onClose: 
     const el = ref.current;
     if (!el) return;
     const left = Math.max(8, Math.min(at.x, window.innerWidth - el.offsetWidth - 8));
-    const top = Math.max(8, Math.min(at.y, window.innerHeight - el.offsetHeight - 8));
+    const top = Math.max(8, Math.min(at.up ? at.y - el.offsetHeight : at.y, window.innerHeight - el.offsetHeight - 8));
     if (left !== pos.left || top !== pos.top) setPos({ left, top });
   });
 
@@ -59,12 +67,12 @@ export function Menu({ at, onClose, head, width, children }: { at: At; onClose: 
   );
 }
 
-/** A dialog in the middle of the window. `guard` keeps a stray click outside from throwing away what you typed. */
-export function Dialog({ label, width, guard = false, onClose, children }: { label: string; width: string; guard?: boolean; onClose: () => void; children: ComponentChildren }) {
+/** A dialog in the middle of the window, lit from the top by `tint` if it has one. `guard` keeps a stray click outside from throwing away what you typed. */
+export function Dialog({ label, width, tint, guard = false, onClose, children }: { label: string; width: string; tint?: string; guard?: boolean; onClose: () => void; children: ComponentChildren }) {
   useEscape(onClose);
   return (
     <div class="scrim" onMouseDown={(e) => !guard && e.target === e.currentTarget && onClose()}>
-      <div class="dialog rise" style={{ width }} role="dialog" aria-modal="true" aria-label={label}>
+      <div class={`dialog rise ${tint ? 'tinted' : ''}`} style={{ width, ...(tint ? { '--tint': tint } : {}) }} role="dialog" aria-modal="true" aria-label={label}>
         {children}
       </div>
     </div>

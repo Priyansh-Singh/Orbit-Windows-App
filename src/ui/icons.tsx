@@ -39,8 +39,14 @@ export const IconExternal = (p: P) => <S {...p}><path d="M14 4h6v6M20 4l-9 9M18 
 export const IconRefresh = (p: P) => <S {...p}><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" /></S>;
 export const IconMini = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="3" /><rect x="12" y="12" width="7" height="6" rx="1.5" /></S>;
 export const IconSound = (p: P) => <S {...p}><path d="M9 18V6l11-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></S>;
-export const IconStop = (p: P) => <svg width={p.size ?? 14} height={p.size ?? 14} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg>;
-export const IconPlus5 = ({ size = 18 }: P) => <span style={{ fontSize: Math.round(size * 0.82), fontWeight: 700, lineHeight: 1 }} aria-hidden="true">+5</span>;
+export const IconClock = (p: P) => <S {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></S>;
+export const IconRepeat = (p: P) => <S {...p}><path d="M17 3l3.5 3.5L17 10M20.5 6.5H8A4.5 4.5 0 0 0 3.5 11v.5M7 21l-3.5-3.5L7 14M3.5 17.5H16a4.5 4.5 0 0 0 4.5-4.5v-.5" /></S>;
+export const IconStart = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M10 8.6v6.8l5.4-3.4z" /></S>;
+export const IconNot = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></S>;
+export const IconUndo = (p: P) => <S {...p}><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3" /></S>;
+export const IconAlarm = (p: P) => <S {...p}><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 1.7M3.5 6.5L6.5 4M20.5 6.5L17.5 4" /></S>;
+export const IconUp = (p: P) => <S {...p} stroke={2.4}><path d="M12 19V5M6 11l6-6 6 6" /></S>;
+export const IconVoice = (p: P) => <S {...p} stroke={2.4}><path d="M4 10.5v3M8 7v10M12 4v16M16 8v8M20 10.5v3" /></S>;
 export const IconMic = (p: P) => <S {...p}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></S>;
 export const IconEye = (p: P) => <S {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></S>;
 export const IconBell = (p: P) => <S {...p}><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4" /></S>;

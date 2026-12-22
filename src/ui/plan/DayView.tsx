@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { addDays, dayKey, duration, isToday, sameDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
 import { isOpen, routineLine, routineState, ROUTINE_TITLE, splitRoutine, toggleOpen } from '../../model/routines';
+import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
 import { focus } from '../../focus';
@@ -127,7 +128,7 @@ function Section({ tod, all, visible, date, upNext }: { tod: TimeOfDay; all: Pla
         <>
           {routine.length > 0 && <Routine tod={tod} tasks={routine} dateKey={key} upNext={upNext} />}
           {rest.map((t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />)}
-          <button class="slot" onClick={() => ui.set({ editor: { day: key, timeOfDay: tod } })}>
+          <button class="slot" onClick={() => ui.set({ quick: draftForDay(key, tod) })}>
             <span>{TOD_PLACEHOLDER[tod]}</span>
             <span class="plus"><IconPlus size={11} /></span>
           </button>

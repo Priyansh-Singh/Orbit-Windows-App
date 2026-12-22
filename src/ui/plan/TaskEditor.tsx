@@ -1,19 +1,25 @@
-// New task and Edit task.
+// Add task and Edit task (TaskEditor in TaskSheets.swift): one page for a task on a day or an item on a list.
+// Each row shows its value; clicking it opens the choices underneath.
 import { useState } from 'preact/hooks';
-import { EMOJI_CHOICES, guessEmoji, guessMinutes } from '../../model/catalog';
-import { dateFromKey, dayKey, duration, weekday, weekdayShortOf } from '../../model/day';
+import { EMOJI_CHOICES } from '../../model/catalog';
+import { dateFromKey, duration, shortTitle, timeString, weekday, weekdayShortOf } from '../../model/day';
+import { draftDay, draftMinutes, isNewDraft, saveDraft, wasRepeating, withTitle, type EntryDraft } from '../../model/draft';
 import { isRoutine, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
-import { DEFAULT_START, isoNow, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type PlanTask, type Subtask, type TimeOfDay } from '../../model/types';
-import { PASTEL_NAMES, pastel } from '../art';
-import { IconPlus, IconX, TodIcon } from '../icons';
-import { ui, useAutoFocus, useEscape, type EditorRequest } from '../state';
+import { DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
+import { EmojiBadge, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '../icons';
+import { Menu, under, type At } from '../menu';
+import { Calendar, DURATIONS, SheetHead, SheetRow, StepsField } from '../sheet';
+import { ui, useAutoFocus, useEscape } from '../state';
+import { DeleteMenu } from './TaskDetail';
 
-const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const WEEK = [2, 3, 4, 5, 6, 7, 1];
+export const PRIORITIES: Priority[] = ['high', 'medium', 'low', 'none'];
+export const priorityName = (p: Priority) => (p === 'none' ? 'No priority' : p[0].toUpperCase() + p.slice(1));
 
 type Repeat = 'once' | 'daily' | 'weekdays' | 'weekends' | 'custom';
-const REPEAT_LABEL: Record<Repeat, string> = { once: 'Once', daily: 'Every day', weekdays: 'Weekdays', weekends: 'Weekends', custom: 'Some days' };
+const REPEAT_LABEL: Record<Repeat, string> = { once: 'Just once', daily: 'Every day', weekdays: 'Weekdays', weekends: 'Weekends', custom: 'Some days' };
 
 export function repeatKind(days: number[]): Repeat {
   const is = (...want: number[]) => days.length === want.length && want.every((d) => days.includes(d));
@@ -40,206 +46,178 @@ const fromTime = (s: string) => {
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : undefined;
 };
 
-export function TaskEditor({ request }: { request: EditorRequest }) {
-  const existing = request.task && (store.task(request.task.id) ?? request.task);
-  const day = request.day ?? dayKey(new Date());
-  const [title, setTitle] = useState(existing?.title ?? request.title ?? '');
-  const [emoji, setEmoji] = useState(existing?.emoji ?? '✨');
-  const [emojiTouched, setEmojiTouched] = useState(!!existing);
-  const [minutesTouched, setMinutesTouched] = useState(!!existing);
-  const [color, setColor] = useState(existing?.color ?? Math.floor(Math.random() * 10));
-  const [minutes, setMinutes] = useState(existing?.minutes ?? 15);
-  const [tod, setTod] = useState<TimeOfDay>(existing?.timeOfDay ?? request.timeOfDay ?? (request.startMinute !== undefined ? timeOfDayFromMinute(request.startMinute) : 'anytime'));
-  const [start, setStart] = useState<number | undefined>(existing ? existing.startMinute : request.startMinute);
+type Open = 'look' | 'day' | 'time' | 'duration' | 'repeat' | null;
+
+export function TaskEditor({ start }: { start: EntryDraft }) {
+  const [draft, setDraft] = useState(start);
+  const set = (change: Partial<EntryDraft>) => (setTouched(true), setDraft((d) => ({ ...d, ...change })));
+  const [open, setOpen] = useState<Open>(null);
+  const toggle = (row: Open) => () => setOpen(open === row ? null : row);
   // Kept apart from the days, so picking "Some days" and then Monday to Friday doesn't turn into "Weekdays" under your hands.
-  const [kind, setKind] = useState<Repeat>(() => repeatKind(existing?.repeatDays ?? []));
-  const [custom, setCustom] = useState<number[]>(() => (existing?.repeatDays.length ? existing.repeatDays : [weekday(dateFromKey(day))]));
-  // A routine that becomes a one-off lands on the day you opened it from, not on the day the routine began.
-  const [date, setDate] = useState(existing?.date ?? day);
-  const [subtasks, setSubtasks] = useState<Subtask[]>(existing?.subtasks ?? []);
-  const [notes, setNotes] = useState(existing?.notes ?? '');
-  const [newStep, setNewStep] = useState('');
-  const [picking, setPicking] = useState(false);
-  const titleRef = useAutoFocus<HTMLInputElement>();
+  const [kind, setKind] = useState<Repeat>(() => repeatKind(start.repeatDays));
+  const [custom, setCustom] = useState<number[]>(() => (start.repeatDays.length ? start.repeatDays : [weekday(draftDay(start))]));
+  const [step, setStep] = useState('');
+  const [menu, setMenu] = useState<{ kind: 'where' | 'priority' | 'delete'; at: At } | null>(null);
   const [touched, setTouched] = useState(false);
+  const titleRef = useAutoFocus<HTMLInputElement>();
 
+  const isNew = isNewDraft(start);
+  const onList = !!draft.listId;
   const close = () => ui.set({ editor: null });
-  useEscape(() => (picking ? setPicking(false) : close()));
-
-  const onTitle = (v: string) => {
-    setTitle(v);
-    if (!emojiTouched) setEmoji(guessEmoji(v));
-    if (!minutesTouched) setMinutes(guessMinutes(v));
-  };
-
-  const setTimeOfDay = (t: TimeOfDay) => {
-    setTod(t);
-    if (t === 'anytime') setStart(undefined);
-    else if (start !== undefined && timeOfDayFromMinute(start) !== t) setStart(DEFAULT_START[t]);
-  };
-
-  const setTime = (m: number) => {
-    setStart(m);
-    setTod(timeOfDayFromMinute(m));
-  };
-
-  const addStep = () => {
-    const t = newStep.trim();
-    if (!t) return;
-    setSubtasks([...subtasks, { id: newId(), title: t }]);
-    setNewStep('');
-  };
+  useEscape(() => (open ? setOpen(null) : close()));
 
   const save = () => {
-    const name = title.trim();
-    if (!name) return;
-    const steps = newStep.trim() ? [...subtasks, { id: newId(), title: newStep.trim() }] : subtasks;
-    const base: PlanTask = existing ? structuredClone(existing) : {
-      id: newId(), title: name, emoji, color, minutes, timeOfDay: tod, repeatDays: [], startDate: date, excludedDates: [], notes: '', subtasks: [], createdAt: isoNow(),
-    };
-    const repeatDays = repeatDaysFor(kind, custom);
-    const task: PlanTask = { ...base, title: name, emoji, color, minutes, timeOfDay: tod, repeatDays, notes: notes.trim(), subtasks: steps.filter((s) => s.title.trim()) };
-    if (start !== undefined) {
-      task.startMinute = start;
-      task.timeOfDay = timeOfDayFromMinute(start);
-    } else delete task.startMinute;
-    if (repeatDays.length) {
-      delete task.date;
-      if (!existing || !existing.repeatDays.length) task.startDate = date;
-    } else {
-      task.date = date;
-      task.startDate = date;
-      delete task.endDate;
-    }
-    if (existing) store.updateTask(task);
-    else store.addTask(task);
+    if (!draft.title.trim()) return;
+    const typed = step.trim();
+    const existing = start.source.kind === 'task' ? start.source.task : undefined;
+    const task = saveDraft({ ...draft, repeatDays: repeatDaysFor(kind, custom), steps: typed ? [...draft.steps, { id: newId(), title: typed }] : draft.steps });
     // A repeating task goes straight into a folded routine, so say where it went.
-    if (store.settings.groupRoutines && isRoutine(task) && !(existing && isRoutine(existing) && existing.timeOfDay === task.timeOfDay)) {
+    if (task && store.settings.groupRoutines && isRoutine(task) && !(existing && isRoutine(existing) && existing.timeOfDay === task.timeOfDay)) {
       const home = store.data.tasks.filter((t) => t.timeOfDay === task.timeOfDay && isRoutine(t) && !t.endDate);
       if (home.length > 1) ui.say(`It's in your ${ROUTINE_TITLE[task.timeOfDay].toLowerCase()} ✨`);
     }
     close();
   };
 
+  const pickTime = (t: TimeOfDay) => set({ timeOfDay: t, startMinute: t === 'anytime' || draft.startMinute === undefined ? undefined : DEFAULT_START[t] });
+  const setTime = (m: number | undefined) => set(m === undefined ? { startMinute: undefined } : { startMinute: m, timeOfDay: timeOfDayFromMinute(m) });
+  const list = store.data.lists.find((l) => l.id === draft.listId);
+  const minutes = onList ? draft.minutes : draftMinutes(draft);
+  const badge = start.source.kind === 'item' && onList ? itemColor(start.source.item.id) : draft.color;
+  const repeatValue = kind !== 'custom' ? REPEAT_LABEL[kind] : custom.length > 3 ? `${custom.length} days a week` : WEEK.filter((d) => custom.includes(d)).map(weekdayShortOf).join(', ');
+
   return (
     <div class="scrim" onMouseDown={(e) => !touched && e.target === e.currentTarget && close()}>
-      <form class="dialog rise" noValidate style={{ width: 'min(600px, calc(100vw - 48px))' }} onInput={() => setTouched(true)} onSubmit={(e) => (e.preventDefault(), save())} aria-label={existing ? 'Edit task' : 'New task'}>
-        <div class="dhead">
-          <h2>{existing ? 'Edit task' : 'New task'}</h2>
-          <button type="button" class="iconbtn" aria-label="Close" onClick={close}><IconX size={14} /></button>
-        </div>
-        <div class="dbody">
-          <div class="row" style={{ flexWrap: 'nowrap' }}>
-            <button type="button" class="emojiwell" style={{ background: pastel(color) }} aria-label="Choose emoji" onClick={() => setPicking(!picking)}><span>{emoji}</span></button>
-            <input ref={titleRef} class="field" style={{ flex: 1, height: 40, fontSize: 15 }} placeholder="What do you want to do?" value={title} onInput={(e) => onTitle((e.target as HTMLInputElement).value)} aria-label="Title" />
-          </div>
-          {picking && (
-            <div class="emojigrid">
-              {EMOJI_CHOICES.map((e) => (
-                <button type="button" key={e} class={e === emoji ? 'on' : ''} onClick={() => (setEmoji(e), setEmojiTouched(true), setPicking(false))}>{e}</button>
-              ))}
+      <form class="dialog rise editor" noValidate onInput={() => setTouched(true)} onSubmit={(e) => (e.preventDefault(), save())} role="dialog" aria-modal="true" aria-label={isNew ? 'Add task' : 'Edit task'}>
+        <SheetHead title={isNew ? 'Add task' : 'Edit task'} canSave={!!draft.title.trim()} onClose={close} />
+        <div class="sbody">
+          <div class="scard">
+            <div class="titlerow">
+              <input ref={titleRef} class="serif" placeholder="What's the task?" value={draft.title} aria-label="Title" onInput={(e) => setDraft((d) => withTitle(d, (e.target as HTMLInputElement).value))} />
+              <button type="button" class="lookbtn" aria-label="Emoji and colour" title="Emoji and colour" aria-expanded={open === 'look'} onClick={toggle('look')}>
+                <EmojiBadge emoji={draft.emoji} color={badge} size={44} />
+                <i class={open === 'look' ? 'on' : ''}><IconEdit size={11} /></i>
+              </button>
             </div>
-          )}
-          <div>
-            <div class="label">Colour</div>
-            <div class="row">
-              {PASTEL_NAMES.map((n, i) => (
-                <button type="button" key={n} class={`swatch ${color === i ? 'on' : ''}`} style={{ background: pastel(i) }} aria-label={n} aria-pressed={color === i} onClick={() => setColor(i)} />
-              ))}
-            </div>
-          </div>
-          <div>
-            <div class="label">When</div>
-            <div class="row">
-              {TIMES_OF_DAY.map((t) => (
-                <button type="button" key={t} class={`pill pick tod-${t} ${tod === t ? 'on' : 'dim'}`} aria-pressed={tod === t} onClick={() => setTimeOfDay(t)}>
-                  <TodIcon tod={t} size={12} />{TIME_LABEL[t]}
-                </button>
-              ))}
-              {start === undefined ? (
-                <button type="button" class="btn link" onClick={() => (setTouched(true), setTime(DEFAULT_START[tod]))}>Set a start time</button>
-              ) : (
-                <span class="row" style={{ gap: 4 }}>
-                  <input class="field" type="time" style={{ width: 120 }} value={toTime(start)} aria-label="Start time"
-                    onInput={(e) => {
-                      const m = fromTime((e.target as HTMLInputElement).value);
-                      if (m !== undefined) setTime(m);
-                    }} />
-                  <button type="button" class="iconbtn" aria-label="No set time" onClick={() => setStart(undefined)}><IconX size={12} /></button>
-                </span>
-              )}
-            </div>
-          </div>
-          <div>
-            <div class="label">How long</div>
-            <div class="row">
-              {DURATIONS.map((m) => (
-                <button type="button" key={m} class={`chip ${minutes === m ? 'on' : ''}`} onClick={() => (setMinutes(m), setMinutesTouched(true))}>{duration(m)}</button>
-              ))}
-              <label class={`finetune ${DURATIONS.includes(minutes) ? '' : 'on'}`}>
-                <input type="number" min={1} max={600} step={5} value={minutes} aria-label="Minutes" onInput={(e) => {
-                  const m = Math.trunc(Number((e.target as HTMLInputElement).value));
-                  if (m >= 1) (setMinutes(Math.min(600, m)), setMinutesTouched(true));
-                }} />
-                min
-              </label>
-            </div>
-          </div>
-          <div>
-            <div class="label">Repeat</div>
-            <div class="row">
-              <div class="seg">
-                {(Object.keys(REPEAT_LABEL) as Repeat[]).map((k) => (
-                  <button type="button" key={k} class={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => (setTouched(true), setKind(k))}>{REPEAT_LABEL[k]}</button>
-                ))}
-              </div>
-              {kind === 'once' && <input class="field" type="date" value={date} aria-label="Day" onInput={(e) => (e.target as HTMLInputElement).value && setDate((e.target as HTMLInputElement).value)} />}
-            </div>
-            {kind === 'custom' && (
-              <div class="row" style={{ marginTop: 8 }}>
-                {WEEK.map((d) => (
-                  <button type="button" key={d} class={`chip ${custom.includes(d) ? 'on' : ''}`} style={{ width: 46, padding: 0 }} aria-pressed={custom.includes(d)}
-                    onClick={() => {
-                      const next = custom.includes(d) ? custom.filter((x) => x !== d) : [...custom, d];
-                      if (next.length) setCustom(next);
-                    }}>{weekdayShortOf(d)}</button>
-                ))}
+            {open === 'look' && (
+              <div class="choices">
+                {!onList && (
+                  <div class="colours">
+                    {PASTEL_NAMES.map((n, i) => <button type="button" key={n} class={`swatch ${draft.color === i ? 'on' : ''}`} style={{ background: pastel(i) }} aria-label={n} title={n} aria-pressed={draft.color === i} onClick={() => set({ color: i })} />)}
+                  </div>
+                )}
+                <div class="emojigrid">
+                  {EMOJI_CHOICES.map((e) => <button type="button" key={e} class={e === draft.emoji ? 'on' : ''} onClick={() => set({ emoji: e, emojiTouched: true })}>{e}</button>)}
+                </div>
               </div>
             )}
           </div>
-          <div>
-            <div class="label">Tiny steps</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {subtasks.map((s, i) => (
-                <div key={s.id} class="row" style={{ flexWrap: 'nowrap' }}>
-                  <input class="field" style={{ flex: 1 }} value={s.title} aria-label={`Step ${i + 1}`}
-                    onInput={(e) => setSubtasks(subtasks.map((x) => (x.id === s.id ? { ...x, title: (e.target as HTMLInputElement).value } : x)))} />
-                  <button type="button" class="iconbtn" aria-label="Remove step" onClick={() => setSubtasks(subtasks.filter((x) => x.id !== s.id))}><IconX size={12} /></button>
-                </div>
-              ))}
-              <div class="row" style={{ flexWrap: 'nowrap' }}>
-                <input class="field" style={{ flex: 1 }} placeholder="Add a step" value={newStep} aria-label="New step"
-                  onInput={(e) => setNewStep((e.target as HTMLInputElement).value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addStep();
-                    }
-                  }} />
-                <button type="button" class="iconbtn" aria-label="Add step" onClick={addStep}><IconPlus size={13} /></button>
+
+          <div class="scard rows">
+            {!wasRepeating(start) && <SheetRow menu title="Where" value={list?.name ?? 'My day'} onClick={(e) => setMenu({ kind: 'where', at: under(e, 'right') })} />}
+            {onList ? (
+              <SheetRow menu title="Priority" value={priorityName(draft.priority)} onClick={(e) => setMenu({ kind: 'priority', at: under(e, 'right') })} />
+            ) : (
+              <>
+                {(kind === 'once' || !wasRepeating(start)) && (
+                  <SheetRow title={kind === 'once' ? 'Day' : 'Starts'} icon={<IconPlan size={14} />} value={shortTitle(dateFromKey(draft.day))} open={open === 'day'} onClick={toggle('day')}>
+                    <Calendar value={draft.day} onPick={(day) => set({ day })} />
+                  </SheetRow>
+                )}
+                <SheetRow title="Time" icon={draft.startMinute === undefined ? <TodIcon tod={draft.timeOfDay} size={13} /> : <IconClock size={14} />} value={draft.startMinute === undefined ? TIME_LABEL[draft.timeOfDay] : timeString(draft.startMinute)} open={open === 'time'} onClick={toggle('time')}>
+                  <div class="row">
+                    {TIMES_OF_DAY.map((t) => <button type="button" key={t} class={`chip ${draft.timeOfDay === t ? 'on' : ''}`} aria-pressed={draft.timeOfDay === t} onClick={() => pickTime(t)}>{TIME_LABEL[t]}</button>)}
+                  </div>
+                  <div class="fine">
+                    <span>Start at an exact time</span>
+                    {draft.startMinute !== undefined && (
+                      <input class="field" type="time" value={toTime(draft.startMinute)} aria-label="Start time" onInput={(e) => {
+                        const m = fromTime((e.target as HTMLInputElement).value);
+                        if (m !== undefined) setTime(m);
+                      }} />
+                    )}
+                    <button type="button" role="switch" aria-checked={draft.startMinute !== undefined} class={`toggle ${draft.startMinute !== undefined ? 'on' : ''}`} aria-label="Start at an exact time" onClick={() => setTime(draft.startMinute === undefined ? DEFAULT_START[draft.timeOfDay] : undefined)} />
+                  </div>
+                </SheetRow>
+              </>
+            )}
+            <SheetRow title="Duration" icon={<IconClock size={14} />} value={minutes === undefined ? 'Any' : duration(minutes)} open={open === 'duration'} onClick={toggle('duration')}>
+              <div class="row">
+                {onList && <button type="button" class={`chip ${minutes === undefined ? 'on' : ''}`} onClick={() => set({ minutes: undefined })}>Any</button>}
+                {DURATIONS.map((m) => <button type="button" key={m} class={`chip ${minutes === m ? 'on' : ''}`} aria-pressed={minutes === m} onClick={() => set({ minutes: m })}>{duration(m)}</button>)}
               </div>
-            </div>
+              {minutes !== undefined && (
+                <label class="fine">
+                  <span>Fine-tune</span>
+                  <input class="field" type="number" min={1} max={600} step={5} value={minutes} aria-label="Minutes" onInput={(e) => {
+                    const m = Math.trunc(Number((e.target as HTMLInputElement).value));
+                    if (m >= 1) set({ minutes: Math.min(600, m) });
+                  }} />
+                  <span class="muted" style={{ flex: 'none' }}>minutes</span>
+                </label>
+              )}
+            </SheetRow>
+            {!onList && (
+              <SheetRow title="Repeat" icon={<IconRepeat size={14} />} value={repeatValue} open={open === 'repeat'} onClick={toggle('repeat')}>
+                <div class="row">
+                  {(Object.keys(REPEAT_LABEL) as Repeat[]).map((k) => <button type="button" key={k} class={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => (setTouched(true), setKind(k))}>{REPEAT_LABEL[k]}</button>)}
+                </div>
+                {kind === 'custom' && (
+                  <div class="weekdays">
+                    {WEEK.map((d) => (
+                      <button type="button" key={d} class={custom.includes(d) ? 'on' : ''} aria-pressed={custom.includes(d)}
+                        onClick={() => {
+                          const next = custom.includes(d) ? custom.filter((x) => x !== d) : [...custom, d];
+                          if (next.length) (setTouched(true), setCustom(next));
+                        }}>{weekdayShortOf(d)}</button>
+                    ))}
+                  </div>
+                )}
+              </SheetRow>
+            )}
           </div>
-          <div>
-            <div class="label">Notes</div>
-            <textarea class="field" style={{ width: '100%' }} rows={2} value={notes} onInput={(e) => setNotes((e.target as HTMLTextAreaElement).value)} aria-label="Notes" />
+
+          <div class="scard pad">
+            <div class="stephead"><span>Tiny steps</span></div>
+            <StepsField steps={draft.steps} draft={step} onSteps={(steps) => set({ steps })} onDraft={setStep} />
           </div>
-        </div>
-        <div class="dfoot">
-          <button type="button" class="btn" onClick={close}>Cancel</button>
-          <button type="submit" class="btn primary" disabled={!title.trim()}>{existing ? 'Save' : 'Add task'}</button>
+          <textarea class="scard notesfield" rows={3} placeholder="Anything to remember?" value={draft.notes} aria-label="Notes" onInput={(e) => set({ notes: (e.target as HTMLTextAreaElement).value })} />
+          {!isNew && <button type="button" class="scard deletebtn" onClick={(e) => setMenu({ kind: 'delete', at: { ...under(e), x: e.clientX || under(e).x } })}>Delete task</button>}
         </div>
       </form>
+      {menu?.kind === 'where' && (
+        <Menu at={menu.at} onClose={() => setMenu(null)}>
+          <button role="menuitemradio" aria-checked={!onList} onClick={() => (setMenu(null), setOpen(null), set({ listId: undefined }))}><IconPlan size={14} /><span style={{ flex: 1 }}>My day</span>{!onList && <IconCheck size={13} />}</button>
+          <hr />
+          {store.data.lists.map((l) => (
+            <button key={l.id} role="menuitemradio" aria-checked={draft.listId === l.id} onClick={() => (setMenu(null), setOpen(null), set({ listId: l.id }))}><span>{l.emoji}</span><span style={{ flex: 1 }}>{l.name}</span>{draft.listId === l.id && <IconCheck size={13} />}</button>
+          ))}
+        </Menu>
+      )}
+      {menu?.kind === 'priority' && <PriorityMenu at={menu.at} value={draft.priority} onPick={(priority) => set({ priority })} onClose={() => setMenu(null)} />}
+      {menu?.kind === 'delete' && start.source.kind === 'task' && <DeleteMenu task={start.source.task} dayOnly={start.day} at={menu.at} onClose={() => setMenu(null)} onDeleted={close} />}
+      {menu?.kind === 'delete' && start.source.kind === 'item' && (
+        <Menu at={menu.at} onClose={() => setMenu(null)} head="Delete this task?">
+          <button role="menuitem" class="danger" onClick={() => {
+            if (start.source.kind === 'item') store.deleteItem(start.source.item.id, start.source.listId);
+            close();
+          }}>Delete</button>
+        </Menu>
+      )}
     </div>
+  );
+}
+
+export function PriorityMenu({ at, value, onPick, onClose }: { at: At; value: Priority; onPick: (p: Priority) => void; onClose: () => void }) {
+  return (
+    <Menu at={at} onClose={onClose}>
+      {PRIORITIES.map((p) => (
+        <button role="menuitemradio" aria-checked={value === p} key={p} onClick={() => (onClose(), onPick(p))}>
+          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, border: p === 'none' ? '1px solid #55555a' : 'none' }} />
+          <span style={{ flex: 1 }}>{priorityName(p)}</span>
+          {value === p && <IconCheck size={13} />}
+        </button>
+      ))}
+    </Menu>
   );
 }

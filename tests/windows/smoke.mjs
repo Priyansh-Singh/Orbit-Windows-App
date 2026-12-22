@@ -13,7 +13,7 @@ import { createInterface } from 'node:readline';
 const EXE = resolve(process.argv[2] ?? 'src-tauri/target/release/orbit.exe');
 const SHOTS = resolve('smoke');
 const DATA = join(process.env.APPDATA ?? '', 'app.orbit.windows');
-const VK = { ctrl: 0x11, alt: 0x12, space: 0x20, enter: 0x0d, escape: 0x1b, f4: 0x73 };
+const VK = { ctrl: 0x11, alt: 0x12, n: 0x4e, space: 0x20, enter: 0x0d, escape: 0x1b, f4: 0x73 };
 
 if (process.platform !== 'win32') throw new Error('This test needs Windows.');
 if (existsSync(join(DATA, 'orbit-data.json')) && process.env.ORBIT_SMOKE !== '1') throw new Error(`Orbit already has data in ${DATA}. Set ORBIT_SMOKE=1 to replace it.`);
@@ -211,8 +211,10 @@ const run = {
     await check('The floating timer starts, pauses and closes', async () => {
       await click('Orbit focus', 'Start');
       await click('Orbit focus', 'Pause');
+      await see('Orbit focus', 'Resume');
+      await screenshot('focus-window-paused');
+      await click('Orbit focus', 'End');
       await see('Orbit focus', 'Start');
-      await click('Orbit focus', 'Stop');
       await click('Orbit focus', 'Close');
       await until('it stayed open', async () => !(await shown('Orbit focus')));
     });
@@ -243,23 +245,55 @@ const run = {
       const w = await win('Orbit');
       await desk('show', { handle: w.handle, how: 9 });
       await click('Orbit', 'Open Write report');
+      const done = await see('Orbit', 'Done');
+      await screenshot('task');
+      // The steps and notes can be further down the card than the screen is tall.
+      await desk('wheel', { x: done.x, y: done.y, clicks: -8 });
       await see('Orbit', 'Two pages is enough');
       await click('Orbit', 'Open the file');
       await until('the step was not saved', () => Object.values(saved().subtaskDone ?? {}).flat().includes(uuid(20)));
-      await screenshot('task');
       await press('escape');
       await gone('Orbit', 'Two pages is enough');
+    });
+    await check('Ctrl + N opens the quick add bar, and its full page', async () => {
+      await press('ctrl', 'n');
+      await see('Orbit', "What's next?");
+      await desk('type', { text: 'Post the parcel' });
+      await see('Orbit', 'Add');
+      await screenshot('quick-add-bar');
+      await press('enter');
+      await until('not saved to disk', () => saved().tasks.some((t) => t.title === 'Post the parcel'));
+      await press('ctrl', 'n');
+      await see('Orbit', "What's next?");
+      await desk('type', { text: 'Plan the trip' });
+      await click('Orbit', 'More options');
+      await see('Orbit', 'Add task');
+      await click('Orbit', /^Duration, /);
+      await click('Orbit', '45m');
+      await screenshot('add-task');
+      await click('Orbit', 'Save');
+      await until('not saved to disk', () => saved().tasks.some((t) => t.title === 'Plan the trip' && t.minutes === 45));
+    });
+    await check('Reschedule moves a task to tomorrow', async () => {
+      const item = named(await things('Orbit'), 'Open Buy stamps');
+      if (!item) await desk('wheel', { x: (await see('Orbit', 'Open Write report')).x, y: (await see('Orbit', 'Open Write report')).y, clicks: -3 });
+      await click('Orbit', 'Open Buy stamps');
+      await click('Orbit', 'Reschedule');
+      await see('Orbit', 'Next month');
+      await screenshot('reschedule');
+      await click('Orbit', 'Tomorrow');
+      const next = new Date();
+      next.setDate(next.getDate() + 1);
+      await until('not saved to disk', () => saved().tasks.some((t) => t.title === 'Buy stamps' && t.date === key(next)));
     });
 
     console.log('\nIn the tray');
     await check('A focus session keeps going, and is counted, with Orbit closed to the tray', async () => {
       await click('Orbit', 'Open Water the plants');
-      await click('Orbit', 'Focus', { last: true });
+      await click('Orbit', 'Start task');
       await see('Orbit', 'Tune in');
-      await screenshot('focus-screen');
-      await see('Orbit', 'Start');
-      await click('Orbit', 'Start');
       await see('Orbit', 'Pause');
+      await screenshot('focus-screen');
       await click('Orbit', 'Close');
       await until('the window stayed open', async () => !(await shown('Orbit')));
       const began = Date.now();
@@ -376,9 +410,23 @@ const run = {
 
 // Last of all, because Windows leaves its voice typing box on top of everything.
 run.speak = async () => {
-  console.log('\nBrain dump');
+  console.log('\nSpeaking');
   seed();
   await ready();
+  await check('Speak in quick add types into its window, which stays open', async () => {
+    await press('ctrl', 'alt', 'space');
+    await until('no quick add window', () => shown('Orbit quick add'), 15_000);
+    await sleep(500);
+    await click('Orbit quick add', 'Speak');
+    await sleep(2500);
+    await screenshot('speak-quick-add');
+    await desk('type', { text: 'water ferns' });
+    await see('Orbit quick add', 'Water ferns');
+    await press('escape');
+    await sleep(500);
+    if (await shown('Orbit quick add')) await press('escape');
+    await until('it stayed open', async () => !(await shown('Orbit quick add')));
+  });
   await check('Speak opens Windows voice typing with the cursor in the box', async () => {
     await click('Orbit', 'Brain dump');
     await click('Orbit', 'Speak');

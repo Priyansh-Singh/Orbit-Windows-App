@@ -1,13 +1,15 @@
-// A task opened from the plan (TaskDetailSheet in TaskSheets.swift): do it, skip it, focus on it,
-// tick off its tiny steps and read its notes.
+// The task card (TaskDetailSheet in TaskSheets.swift): what it is, when it is, and what you can do with it.
 import { useEffect, useState } from 'preact/hooks';
-import { duration, repeatSummary, timeString } from '../../model/day';
+import { draftFromTask } from '../../model/draft';
+import { addDays, dateFromKey, dayKey, fullTitle, longDuration, repeatSentence, shortTitle, startOfWeek, timeString } from '../../model/day';
 import { store } from '../../model/store';
 import { newId, TIME_LABEL, type PlanTask } from '../../model/types';
+import { focus } from '../../focus';
 import { focusOn } from '../../shell';
-import { Check, EmojiBadge } from '../art';
-import { IconCheck, IconEdit, IconFocus, IconPlus, IconSkip, IconTrash, IconX, TodIcon } from '../icons';
+import { Check, pastel } from '../art';
+import { IconCheck, IconDown, IconInbox, IconNot, IconPlan, IconRepeat, IconStart, IconUndo, TodIcon } from '../icons';
 import { Dialog, Menu, under, type At } from '../menu';
+import { Calendar, SheetHead, StepInput } from '../sheet';
 import { ui, useSubscribe, type DetailRequest } from '../state';
 import { finish } from './common';
 
@@ -15,6 +17,12 @@ import { finish } from './common';
 export function goFocus(task: PlanTask, key: string) {
   focusOn(task, key);
   ui.set({ screen: 'focus', detail: null, menu: null });
+}
+
+/** The same, with the timer already going. */
+function startTask(task: PlanTask, key: string) {
+  goFocus(task, key);
+  if (focus.phase !== 'running') focus.toggle();
 }
 
 export function DeleteMenu({ task, dayOnly, at, onClose, onDeleted }: { task: PlanTask; dayOnly: string; at: At; onClose: () => void; onDeleted?: () => void }) {
@@ -33,22 +41,48 @@ export function DeleteMenu({ task, dayOnly, at, onClose, onDeleted }: { task: Pl
   );
 }
 
+function Reschedule({ task, from, onClose, onMoved }: { task: PlanTask; from: string; onClose: () => void; onMoved: () => void }) {
+  const [day, setDay] = useState(dayKey(addDays(dateFromKey(from), 1)));
+  const today = new Date();
+  const quick = [...new Set([today, addDays(today, 1), addDays(today, 2), addDays(startOfWeek(today), 7)].map(dayKey))].filter((k) => k !== from);
+  const move = (to: string) => {
+    store.moveTask(task, from, to);
+    onMoved();
+    const name = shortTitle(dateFromKey(to));
+    ui.say(`Moved to ${/^(Today|Tomorrow|Yesterday)$/.test(name) ? name.toLowerCase() : name}`);
+  };
+  return (
+    <Dialog label="Reschedule" width="min(400px, calc(100vw - 48px))" onClose={onClose}>
+      <SheetHead title="Reschedule" canSave={day !== from} onClose={onClose} onSave={() => move(day)} />
+      <div class="sbody">
+        <div class="row">
+          {quick.map((k) => <button key={k} class="chip" onClick={() => move(k)}>{shortTitle(dateFromKey(k))}</button>)}
+        </div>
+        <div class="scard pad"><Calendar value={day} onPick={setDay} /></div>
+        {task.repeatDays.length > 0 && <div class="muted" style={{ textAlign: 'center' }}>Only this day's one moves. The routine stays.</div>}
+      </div>
+    </Dialog>
+  );
+}
+
 export function TaskDetail({ request }: { request: DetailRequest }) {
   useSubscribe(store);
   const { id, key } = request;
   const task = store.task(id);
   const [step, setStep] = useState('');
-  const [deleting, setDeleting] = useState<At | null>(null);
+  const [lists, setLists] = useState<At | null>(null);
+  const [moving, setMoving] = useState(false);
   const close = () => ui.set({ detail: null });
   // It may be deleted on the iPhone while it's open here.
   useEffect(() => {
     if (!task) close();
   }, [!task]);
   if (!task) return null;
+  if (moving) return <Reschedule key="move" task={task} from={key} onClose={() => setMoving(false)} onMoved={close} />;
 
   const status = store.statusOf(task, key);
   const done = task.subtasks.filter((s) => store.isSubtaskDone(s.id, task, key)).length;
-  const meta = [task.startMinute !== undefined ? timeString(task.startMinute) : '', duration(task.minutes), repeatSummary(task.repeatDays)].filter(Boolean).join(' · ');
+  const when = [TIME_LABEL[task.timeOfDay], task.startMinute !== undefined ? timeString(task.startMinute) : '', longDuration(task.minutes)].filter(Boolean).join(' · ');
   const addStep = () => {
     const title = step.trim();
     if (!title) return;
@@ -57,56 +91,56 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
   };
 
   return (
-    <Dialog label={task.title} width="min(500px, calc(100vw - 48px))" guard={!!step.trim()} onClose={close}>
-      <div class="dbody" style={{ gap: 18, padding: '20px 22px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-          <EmojiBadge emoji={task.emoji} color={task.color} size={52} />
-          <span style={{ flex: 1 }} />
-          <button class="iconbtn" aria-label="Edit" title="Edit" onClick={() => ui.set({ detail: null, editor: { task, day: key } })}><IconEdit size={15} /></button>
-          <button class="iconbtn" aria-label="Delete" title="Delete" onClick={(e) => setDeleting(under(e, 'right'))}><IconTrash size={15} /></button>
-          <button class="iconbtn" aria-label="Close" onClick={close}><IconX size={15} /></button>
+    <Dialog key="card" label={task.title} width="min(440px, calc(100vw - 48px))" tint={pastel(task.color)} guard={!!step.trim()} onClose={close}>
+      <div class="shead">
+        <button class="round wide" onClick={() => ui.set({ detail: null, editor: draftFromTask(task, key) })}>Edit</button>
+        <span style={{ flex: 1 }} />
+        <button class="round" aria-label="Close" title="Close" onClick={close}><IconDown size={17} /></button>
+      </div>
+      <div class="sbody" style={{ gap: 11 }}>
+        <div class="emblem" style={{ background: pastel(task.color) }}>
+          <span>{task.emoji}</span>
+          {status && <span class="mark"><Check state={status} /></span>}
         </div>
-        <div>
-          <h2 class="serif" style={{ margin: 0, fontSize: 26, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{task.title}</h2>
-          <div class="row" style={{ marginTop: 10 }}>
-            <span class={`todpill tod-${task.timeOfDay}`}><TodIcon tod={task.timeOfDay} />{TIME_LABEL[task.timeOfDay]}</span>
-            <span class="muted" style={{ fontSize: 13, fontWeight: 500 }}>{meta}</span>
-          </div>
+        <h2 class="serif cardtitle">{task.title}</h2>
+        <div class="scard info">
+          <b>{fullTitle(dateFromKey(key))}</b>
+          <span><TodIcon tod={task.timeOfDay} size={14} />{when}</span>
+          <hr />
+          <span><IconRepeat size={14} />{repeatSentence(task.repeatDays)}</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
-          <button class="act white" onClick={() => (status === 'done' || close(), finish(task, key))}><IconCheck size={14} />{status === 'done' ? 'Undo' : 'Done'}</button>
-          <button class="act" onClick={() => store.toggleSkip(task, key)}><IconSkip size={14} />{status === 'skipped' ? 'Unskip' : 'Skip'}</button>
-          <button class="act violet" onClick={() => goFocus(task, key)}><IconFocus size={14} />Focus</button>
+        <div class="acts2">
+          <button class="act" aria-haspopup="menu" onClick={(e) => setLists(under(e))}><IconInbox size={16} />Move to list</button>
+          <button class="act" onClick={() => startTask(task, key)}><IconStart size={16} />Start task</button>
+          <button class="act" onClick={() => (store.toggleSkip(task, key), status === 'skipped' || close())}>{status === 'skipped' ? <IconUndo size={16} /> : <IconNot size={16} />}{status === 'skipped' ? "Don't skip" : 'Skip task'}</button>
+          <button class="act" onClick={() => setMoving(true)}><IconPlan size={16} />Reschedule</button>
+          <button class="act white" onClick={() => (status === 'done' || close(), finish(task, key))}>{status === 'done' ? <IconUndo size={15} /> : <IconCheck size={15} />}{status === 'done' ? 'Not done yet' : 'Done'}</button>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span class="label" style={{ margin: 0 }}>Tiny steps</span>
-            {task.subtasks.length > 0 && <span class="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>{done}/{task.subtasks.length}</span>}
-          </div>
-          {!task.subtasks.length && <div class="muted" style={{ fontSize: 13 }}>Feeling stuck? Break it into steps so small they feel easy.</div>}
-          {task.subtasks.map((s) => {
-            const on = store.isSubtaskDone(s.id, task, key);
-            return (
-              <button key={s.id} class={`stepcard ${on ? 'done' : ''}`} aria-pressed={on} onClick={() => store.toggleSubtask(s.id, task, key)}>
-                <Check state={on ? 'done' : undefined} />
-                <span>{s.title}</span>
-              </button>
-            );
-          })}
-          <div class="slot editing" style={{ borderStyle: 'dashed', borderColor: 'var(--dashed)', height: 42 }}>
-            <IconPlus size={13} />
-            <input value={step} placeholder="Add a tiny step" aria-label="Add a tiny step" onInput={(e) => setStep((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === 'Enter' && addStep()} />
-            {step.trim() && <button class="btn link" onClick={addStep}>Add</button>}
-          </div>
-        </div>
-        {task.notes && (
-          <div>
-            <div class="label">Notes</div>
-            <div style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', userSelect: 'text', overflowWrap: 'anywhere' }}>{task.notes}</div>
+        {task.subtasks.length > 0 && (
+          <div class="scard pad stepbox">
+            <div class="stephead"><span>Tiny steps</span><span class="muted">{done}/{task.subtasks.length}</span></div>
+            {task.subtasks.map((s) => {
+              const on = store.isSubtaskDone(s.id, task, key);
+              return (
+                <button key={s.id} class={`stepline ${on ? 'done' : ''}`} aria-pressed={on} onClick={() => store.toggleSubtask(s.id, task, key)}>
+                  <Check state={on ? 'done' : undefined} />
+                  <span>{s.title}</span>
+                </button>
+              );
+            })}
+            <StepInput value={step} placeholder="Add a tiny step" onInput={setStep} onAdd={addStep} />
           </div>
         )}
+        {task.notes && <div class="scard pad notes">{task.notes}</div>}
+        {!task.subtasks.length && <StepInput value={step} placeholder="Feeling stuck? Add a tiny first step" onInput={setStep} onAdd={addStep} />}
       </div>
-      {deleting && <DeleteMenu task={task} dayOnly={key} at={deleting} onClose={() => setDeleting(null)} onDeleted={close} />}
+      {lists && (
+        <Menu at={lists} onClose={() => setLists(null)}>
+          {store.data.lists.map((l) => (
+            <button key={l.id} role="menuitem" onClick={() => (close(), store.moveToList(task, key, l.id), ui.say(`Moved to ${l.name}`))}><span>{l.emoji}</span>{l.name}</button>
+          ))}
+        </Menu>
+      )}
     </Dialog>
   );
 }

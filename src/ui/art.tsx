@@ -318,3 +318,30 @@ export function itemColor(id: string): number {
   for (const ch of id.toUpperCase()) sum += ch.codePointAt(0) ?? 0;
   return sum % PASTELS.length;
 }
+
+/** A running session (FocusRing in FocusView.swift): the ring fills as time passes, round the task's emoji. */
+export function FocusRing({ size, fraction, emoji, color, resting }: { size: number; fraction: number; emoji: string; color: string; resting: boolean }) {
+  const id = useId('fr');
+  const done = Math.max(0, Math.min(1, fraction));
+  return (
+    <svg width={size} height={size} viewBox="-30 -30 260 260" class={`dial fring ${resting ? 'resting' : ''}`} style={{ flex: 'none', overflow: 'visible' }} role="img" aria-label={`${Math.floor(done * 100)} percent done`}>
+      <defs>
+        <radialGradient id={`${id}g`}>
+          <stop offset=".66" stop-color="#9B88F6" stop-opacity=".45" />
+          <stop offset="1" stop-color="#9B88F6" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      {!resting && <circle class="br" cx="100" cy="100" r="128" fill={`url(#${id}g)`} />}
+      <circle cx="100" cy="100" r="85" fill="none" stroke="#33294F" stroke-width="30" />
+      <circle cx="100" cy="100" r="70.5" fill={color} />
+      <foreignObject x="40" y="40" width="120" height="120"><div class="femoji">{emoji}</div></foreignObject>
+      <circle cx="100" cy="100" r="85" fill="none" stroke="#9B88F6" stroke-width="30" stroke-linecap="round" stroke-dasharray={`${Math.max(0.1, done * 534.07).toFixed(1)} 600`} transform="rotate(-90 100 100)" style={{ transition: 'stroke-dasharray .5s linear' }} />
+      <g style={{ transform: `rotate(${(done * 360).toFixed(2)}deg)`, transformOrigin: '100px 100px', transition: 'transform .5s linear' }}>
+        <path d="M95 15H105M101 11L105 15L101 19" stroke="#4B38A6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
+/** What the ring shows: the task's emoji on its colour, or a planet when there's no task. */
+export const focusFace = (f: { taskId?: string; emoji: string; color: number }) => (f.taskId ? { emoji: f.emoji, color: pastel(f.color) } : { emoji: '🪐', color: pastel(0) });

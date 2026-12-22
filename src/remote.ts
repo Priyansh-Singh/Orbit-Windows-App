@@ -9,7 +9,7 @@ export type Command =
   | { type: 'focus.toggle' }
   | { type: 'focus.stop' }
   | { type: 'focus.reset' }
-  | { type: 'focus.add5' }
+  | { type: 'focus.addMinute' }
   | { type: 'focus.minutes'; minutes: number }
   | { type: 'focus.finishTask' }
   | { type: 'focus.noise'; noise: NoiseKind }
