@@ -1,7 +1,7 @@
 // A small menu at the mouse, used all over Orbit. It stays inside the window, takes the arrow keys,
 // and closes on Escape or a click somewhere else.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useEscape } from './state';
 
 export interface At {
@@ -28,7 +28,7 @@ export function Menu({ at, onClose, head, width, children }: { at: At; onClose: 
     if (left !== pos.left || top !== pos.top) setPos({ left, top });
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const down = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();

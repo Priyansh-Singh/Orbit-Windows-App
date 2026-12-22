@@ -1,5 +1,5 @@
 // What the main window is showing: which screen, which day, and any open dialog or menu.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PlanTask, TimeOfDay } from '../model/types';
 
 export type Screen = 'plan' | 'lists' | 'focus' | 'progress' | 'settings';
@@ -95,7 +95,7 @@ export function useSubscribe(...sources: { subscribe(l: () => void): () => void 
 export function useEscape(close: () => void) {
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const me = () => latest.current();
     escapes.push(me);
     return () => void escapes.splice(escapes.indexOf(me), 1);
@@ -113,6 +113,7 @@ if (typeof window !== 'undefined') {
  *  which pulls the cursor out of whatever you moved on to.) */
 export function useAutoFocus<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  useEffect(() => ref.current?.focus(), []);
+  // Before the next paint, so nothing typed straight away goes missing.
+  useLayoutEffect(() => ref.current?.focus(), []);
   return ref;
 }

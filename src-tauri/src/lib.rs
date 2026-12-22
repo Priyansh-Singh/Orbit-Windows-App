@@ -276,6 +276,47 @@ fn place(window: &WebviewWindow, kind: &str, near: Option<PhysicalPosition<f64>>
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
+/// Windows' own "show" also moves the keyboard to the window. A reminder must never do that to what you're typing in,
+/// so it's shown and hidden with the calls that leave the focus alone. (Tauri then doesn't know it's visible, which is
+/// why both have to go through here.)
+#[cfg(windows)]
+fn set_popup_shown(hwnd: *mut std::ffi::c_void, shown: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
+    unsafe { ShowWindow(hwnd, if shown { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
+}
+
+fn show_popup(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(windows)]
+    {
+        set_popup_shown(window.hwnd()?.0, true);
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    window.show()
+}
+
+#[tauri::command]
+fn hide_popup(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("toast") {
+        #[cfg(windows)]
+        if let Ok(hwnd) = window.hwnd() {
+            set_popup_shown(hwnd.0, false);
+        }
+        #[cfg(not(windows))]
+        let _ = window.hide();
+    }
+}
+
+/// Whether this is the window you're working in. Tauri's own answer flickers while the web view inside takes the focus.
+fn in_front(window: &Window) -> bool {
+    #[cfg(windows)]
+    {
+        window.hwnd().is_ok_and(|h| h.0 == unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() })
+    }
+    #[cfg(not(windows))]
+    window.is_focused().unwrap_or(false)
+}
+
 /// Shows one of the small windows, making it the first time.
 ///
 /// Never call this on the main thread. Making a window there, from a plain command or from a tray or menu event,
@@ -295,11 +336,7 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
         if kind == "tray" || kind == "toast" {
             place(&window, kind, near);
         }
-        window.show().map_err(|e| e.to_string())?;
-        if steals_focus {
-            let _ = window.set_focus();
-        }
-        return Ok(());
+        return reveal(&window, steals_focus);
     }
     let mut builder = WebviewWindowBuilder::new(app, kind, WebviewUrl::App(format!("index.html{hash}").into()))
         .title(match kind {
@@ -316,7 +353,6 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(steals_focus)
-        // A reminder must never take the keyboard away from what you're typing in.
         .focusable(steals_focus)
         .visible(false);
     // WebView2 only opens windows that share the main window's browser arguments (tauri.conf.json).
@@ -325,10 +361,15 @@ fn open_small_window(app: &AppHandle, kind: &str, query: &str, near: Option<Phys
     }
     let window = builder.build().map_err(|e| e.to_string())?;
     place(&window, kind, near);
-    window.show().map_err(|e| e.to_string())?;
-    if steals_focus {
-        let _ = window.set_focus();
+    reveal(&window, steals_focus)
+}
+
+fn reveal(window: &WebviewWindow, steals_focus: bool) -> Result<(), String> {
+    if !steals_focus {
+        return show_popup(window).map_err(|e| e.to_string());
     }
+    window.show().map_err(|e| e.to_string())?;
+    let _ = window.set_focus();
     Ok(())
 }
 
@@ -356,6 +397,7 @@ fn quit_gracefully(app: &AppHandle) {
     for window in app.webview_windows().values() {
         let _ = window.hide();
     }
+    hide_popup(app.clone());
     let _ = app.emit("orbit:command", serde_json::json!({ "type": "quit" }));
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -372,7 +414,9 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            if window.label() != "main" {
+            if window.label() == "toast" {
+                hide_popup(app.clone());
+            } else if window.label() != "main" {
                 let _ = window.hide();
             } else if shell.close_to_tray.load(Ordering::Relaxed) {
                 let _ = window.hide();
@@ -381,12 +425,20 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
                 quit_gracefully(app);
             }
         }
-        // Quick add and the tray panel go away when you click somewhere else.
+        // Quick add and the tray panel go away when you click somewhere else. Look again after a moment: the focus also
+        // leaves the window for an instant when the web view inside it takes over.
         WindowEvent::Focused(false) if window.label() == "tray" || window.label() == "quick" => {
-            if window.label() == "tray" && window.is_visible().unwrap_or(false) {
-                *shell.tray_closed.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
-            }
-            let _ = window.hide();
+            let window = window.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(120));
+                if in_front(&window) || !window.is_visible().unwrap_or(false) {
+                    return;
+                }
+                if window.label() == "tray" {
+                    *window.state::<Shell>().tray_closed.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+                }
+                let _ = window.hide();
+            });
         }
         _ => {}
     }
@@ -463,6 +515,7 @@ pub fn run() {
             start_voice_typing,
             show_main,
             open_window,
+            hide_popup,
         ])
         .setup(|app| {
             build_tray(app.handle())?;

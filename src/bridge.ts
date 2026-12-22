@@ -85,6 +85,8 @@ export async function hideSelf(): Promise<void> {
     window.dispatchEvent(new CustomEvent('orbit-preview-close'));
     return;
   }
+  // The reminder pop-up is shown without taking the focus, which Tauri's own show and hide can't do.
+  if (windowKind() === 'toast') return invoke('hide_popup');
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   await getCurrentWindow().hide();
 }

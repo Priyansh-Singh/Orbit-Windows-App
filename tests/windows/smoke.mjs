@@ -96,9 +96,10 @@ const named = (list, name) => list.find((t) => (name instanceof RegExp ? name.te
 const see = (title, name, ms) => until(`never saw ${name} in "${title}"`, async () => named(await things(title), name), ms);
 const gone = (title, name, ms) => until(`${name} is still in "${title}"`, async () => !named(await things(title), name), ms);
 
-/** Clicks something with the real mouse. */
-async function click(title, name) {
-  const t = await see(title, name);
+/** Clicks something with the real mouse. `last` picks the one on top when a dialog repeats a name from the page behind it. */
+async function click(title, name, { last = false } = {}) {
+  let t = await see(title, name);
+  if (last) t = named((await things(title)).reverse(), name);
   await desk('click', { x: t.x, y: t.y });
   await sleep(350);
 }
@@ -242,7 +243,8 @@ const run = {
     console.log('\nIn the tray');
     await check('A focus session keeps going, and is counted, with Orbit closed to the tray', async () => {
       await click('Orbit', 'Open Water the plants');
-      await click('Orbit', 'Focus');
+      await click('Orbit', 'Focus', { last: true });
+      await see('Orbit', 'Tune in');
       await screenshot('focus-screen');
       await see('Orbit', 'Start');
       await click('Orbit', 'Start');

@@ -239,7 +239,7 @@ export function Dial({ size, fraction, value, unit = 'MINS', label, glow = true,
     onMinutes?.(Math.max(1, Math.min(60, minutes + step)));
   };
   const set = onMinutes ? {
-    role: 'slider' as const, tabIndex: 0, 'aria-valuemin': 1, 'aria-valuemax': 60, 'aria-valuenow': minutes, 'aria-label': label ?? 'Focus minutes',
+    role: 'slider' as const, tabindex: 0, 'aria-valuemin': 1, 'aria-valuemax': 60, 'aria-valuenow': minutes, 'aria-label': label ?? 'Focus minutes',
     onKeyDown: keys,
     onPointerDown: (e: JSX.TargetedPointerEvent<SVGSVGElement>) => {
       // Keep following the pointer when it leaves the ring.
