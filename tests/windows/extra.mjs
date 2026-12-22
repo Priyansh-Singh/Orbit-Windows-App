@@ -204,8 +204,7 @@ const run = {
   async startup() {
     seed(); await ready();
     await check('Start with Windows can be turned on and off', async () => {
-      await click('Orbit', 'Settings'); await press('end'); 
-      const w = await win('Orbit'); await desk('click', { x: w.x + 420, y: w.y + 90 }); await press('end'); await sleep(600);
+      await click('Orbit', 'Settings'); const w = await win('Orbit'); await desk('wheel', { x: w.x + 600, y: w.y + 450, clicks: -30 }); await sleep(900);
       await screenshot('settings-end');
       const reg = () => spawnSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'], { encoding: 'utf8' }).stdout;
       await click('Orbit', 'Start with Windows', { last: true }); await sleep(1000); console.log(reg().trim());
