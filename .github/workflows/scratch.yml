@@ -4,6 +4,7 @@ on:
     branches: [claude/scratch-windows-check]
 permissions:
   contents: read
+  actions: read
 jobs:
   smoke:
     runs-on: windows-latest
@@ -16,19 +17,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install the released app
+      - name: Upgrade the released app with the new installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download build-4 -R "$GITHUB_REPOSITORY" -p Orbit-Setup.exe -D dl
-          ./dl/Orbit-Setup.exe //S
-          sleep 15
-          ls "$LOCALAPPDATA/Orbit"
-          powershell -Command "Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*' | Select-Object name,pv | Format-Table | Out-String"
-      - name: Probe
-        run: node tests/windows/probe.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
-      - name: Smoke
+          gh release download build-4 -R "$GITHUB_REPOSITORY" -p Orbit-Setup.exe -D old
+          gh run download 50992990872 -R "$GITHUB_REPOSITORY" -n Orbit-Windows-installer -D new
+          ./old/Orbit-Setup.exe //S; sleep 12
+          sha256sum "$LOCALAPPDATA/Orbit/orbit.exe"
+          ./new/Orbit-Setup.exe //S; sleep 12
+          sha256sum "$LOCALAPPDATA/Orbit/orbit.exe"
+      - name: Extra checks
         env:
           ORBIT_SMOKE: "1"
           ORBIT_SMOKE_SHOTS: log
-        run: node tests/windows/smoke.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
+        run: node tests/windows/extra.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
