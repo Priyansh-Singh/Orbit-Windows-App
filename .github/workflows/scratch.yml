@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download build-4 -R "$GITHUB_REPOSITORY" -p Orbit-Setup.exe -D old
-          gh run download 50994380838 -R "$GITHUB_REPOSITORY" -n Orbit-Windows-installer -D new
+          gh run download 50992990872 -R "$GITHUB_REPOSITORY" -n Orbit-Windows-installer -D new
           ./old/Orbit-Setup.exe //S; sleep 12
           sha256sum "$LOCALAPPDATA/Orbit/orbit.exe"
           ./new/Orbit-Setup.exe //S; sleep 12
@@ -32,9 +32,3 @@ jobs:
           ORBIT_SMOKE: "1"
           ORBIT_SMOKE_SHOTS: log
         run: node tests/windows/extra.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
-      - name: Smoke
-        if: always()
-        env:
-          ORBIT_SMOKE: "1"
-          ORBIT_SMOKE_SHOTS: log
-        run: node tests/windows/smoke.mjs "$LOCALAPPDATA/Orbit/orbit.exe"
