@@ -411,7 +411,7 @@ const run = {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });
     await ready();
-    await check('A real Google calendar is read, and shows in the plan', async () => {
+    await check('A real Google calendar is read', async () => {
       await click('Orbit', 'Settings');
       await scrollTo('Orbit', 'Add a calendar');
       await click('Orbit', 'Add a calendar');
