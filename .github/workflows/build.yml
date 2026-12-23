@@ -65,6 +65,23 @@ jobs:
           name: Orbit-Windows-installer
           path: out/*
 
+      # One commit without history, replaced each time, so the pictures and the test build can be looked at. Not for forks, which can't push.
+      - name: Put the pictures and the test build on the ci-screenshots branch
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../pictures && cp -r smoke/* out/* ../pictures/ 2>/dev/null || true
+          cd ../pictures
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci-screenshots
+
       - name: Publish release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
