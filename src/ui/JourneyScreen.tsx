@@ -9,6 +9,7 @@ import { Flame, LivingOrb } from './art';
 import { IconLeft, IconPlus, IconRight, IconShare } from './icons';
 import { ui, useSubscribe } from './state';
 import { StreakIcon } from './StreakIcon';
+import { STREAK_ICONS } from './streakIcons';
 
 export function JourneyScreen() {
   useSubscribe(store);
@@ -63,14 +64,14 @@ export function JourneyScreen() {
               const isSel = m.days === sel;
               return (
                 <button key={m.days} class="orbbtn" aria-pressed={isSel} aria-label={`${m.name}, ${unlocked ? 'unlocked' : 'locked'}`} title={unlocked ? `${m.name}: click to see it unlock again` : m.name} onClick={() => (setPicked(m.days), setPlays(plays + 1))}>
-                  <StreakIcon icon={m.palette} size={isSel ? 128 : 76} locked={!unlocked} play={isSel ? plays : 0} />
+                  <span class={`sky ${unlocked ? '' : 'off'}`} style={{ '--sky': `${isSel ? 128 : 76}px`, '--night': STREAK_ICONS[m.palette].night }}><StreakIcon icon={m.palette} size={isSel ? 128 : 76} locked={!unlocked} play={isSel ? plays : 0} /></span>
                 </button>
               );
             })}
           </div>
           <div style={{ textAlign: 'center' }}>
             <div class="serif" style={{ fontSize: 22 }}>{chosen.name}</div>
-            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: '#d0d0d8' }}>
+            <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, letterSpacing: '.1em', color: 'var(--text-2)' }}>
               {unlockedChosen ? `${chosen.days} day${chosen.days === 1 ? '' : 's'} · unlocked` : `Reach a ${chosen.days}-day streak`}
             </div>
           </div>

@@ -83,6 +83,20 @@
   --prio-high: #7d4b56;
   --prio-medium: #5f5a37;
   --prio-low: #3f505b;
+  --prio-none: #1c1c1e;
+  --pill-fg: #ffffff;
+  --ink: #ffffff;
+  --on-ink: #000000;
+  --fmain-fg: #ffffff;
+  --dial-a: #3a2e5e;
+  --dial-b: #2a2246;
+  --dial-face: #0e0c14;
+  --dial-arc: #9b88f6;
+  --dial-tick: rgba(110,91,208,.75);
+  --dial-text: #ffffff;
+  --dial-ring: #33294f;
+  --done-bar: #4a4366;
+  --lift: none;
   color-scheme: dark;
 }
 
@@ -94,80 +108,95 @@
 :root[data-font='lexend'] { --serif: 'Lexend', 'Segoe UI', sans-serif; --serif-text: var(--serif); --sans: 'Lexend', 'Segoe UI', sans-serif; }
 :root[data-font='dyslexic'] { --serif: 'OpenDyslexic', 'Segoe UI', sans-serif; --serif-text: var(--serif); --sans: 'OpenDyslexic', 'Segoe UI', sans-serif; }
 
-/* Light mode. `.night` puts the dark colours back: Progress and the milestones are a night sky in both. */
+/* Light mode: a near-white page with white cards that float a little, and pastel labels with dark text.
+   `.night` puts the dark colours back, for the intro and the trophy. */
 :root[data-theme='light'] {
-  --bg: #f1eef7;
-  --panel: #faf8fd;
-  --sheet: #f4f1f9;
+  --bg: #f6f5f7;
+  --panel: #fcfcfc;
+  --sheet: #fbfafb;
   --card: #ffffff;
-  --card-hover: #f6f3fc;
+  --card-hover: #f9f8fa;
   --raised: #ffffff;
-  --line: #e3ddee;
-  --line-soft: #ebe6f3;
-  --line-strong: #d6cfe4;
+  --line: #efedf0;
+  --line-soft: #f1eff2;
+  --line-strong: #e5e2e7;
   --chip: #ffffff;
-  --chip-border: #d9d2e7;
-  --dashed: #c5bdd8;
-  --text: #1c1829;
-  --text-2: #494259;
-  --text-3: #6b647c;
-  --text-4: #857d98;
-  --text-5: #aaa3b9;
-  --chip-selected: #ddd4fb;
+  --chip-border: #e6e3e8;
+  --dashed: #dedbe0;
+  --text: #131215;
+  --text-2: #454249;
+  --text-3: #6d6a73;
+  --text-4: #88858d;
+  --text-5: #aeabb3;
+  --chip-selected: #e4dcfe;
   --hint: #6a53d8;
   --accent: #7c68e0;
-  --arc: #7c68e0;
+  --arc: #9479fb;
   --button: #6a53d8;
   --button-border: #5f49cb;
   --link: #5843c4;
   --ok: #1c7f51;
   --danger: #bb3344;
   --menu-card: #ffffff;
-  --menu-pill: #eeeaf6;
-  --fg: #1c1829;
-  --fg-rgb: 40,28,80;
-  --inv: #1f1a2e;
-  --inv-hover: #352d4d;
-  --on-inv: #ffffff;
+  --menu-pill: #f4f2f3;
+  --fg: #131215;
+  --fg-rgb: 19,18,21;
+  --inv: #e1dbd7;
+  --inv-hover: #d6cfca;
+  --on-inv: #111111;
+  --ink: #17161a;
+  --on-ink: #ffffff;
   --on-accent: #ffffff;
   --accent-hover: #6b56d2;
   --button-hover: #5a44c4;
-  --button-off: #b9afe0;
-  --hover: #f1edf9;
-  --soft: #e6e0f3;
-  --today: #f5f1fd;
+  --button-off: #c4bbee;
+  --hover: #f7f5f8;
+  --soft: #f4f2f3;
+  --today: #faf8ff;
   --bar: #ffffff;
-  --pill: #ebe6f4;
-  --pill-hover: #ded7ec;
-  --off: #cbc4d9;
-  --track: #e2dcee;
-  --leftover: #ebe5fb;
-  --fmain: #1f1a2e;
-  --fmain-hover: #352d4d;
-  --ph: #8a829d;
-  --cap: #6b647c;
-  --skipped: #a49cb6;
+  --pill: #f1eff1;
+  --pill-hover: #e8e5e9;
+  --off: #d9d6dc;
+  --track: #e9e7e6;
+  --leftover: #f3efff;
+  --fmain: #e1dbd7;
+  --fmain-hover: #d6cfca;
+  --fmain-fg: #111111;
+  --ph: #8c8990;
+  --cap: #6d6a73;
+  --skipped: #aeabb3;
   --error: #ad2d3f;
-  --danger-line: #e2b6bd;
-  --shadow: rgba(50,35,95,.2);
-  --scrim: rgba(42,32,70,.38);
-  --scrim-low: rgba(42,32,70,.26);
-  --base: #f7f5fb;
-  --deep: #f1edf9;
-  --glow: #d5c9f5;
+  --danger-line: #ecc4ca;
+  --shadow: rgba(30,24,50,.16);
+  --scrim: rgba(30,27,38,.34);
+  --scrim-low: rgba(30,27,38,.22);
+  --base: #fcfcfc;
+  --deep: #fcfcfc;
+  --glow: #ddd3ff;
   --mute: #ffffff;
-  --tag-bg: 60% 91%;
+  --tag-bg: 60% 93%;
   --tag-fg: 60% 27%;
-  --tag-line: 40% 72%;
-  --tod-anytime: #6f6883;
-  --tod-morning: #a48f49;
-  --tod-morning-2: #a48f49;
-  --tod-afternoon: #93627f;
-  --tod-evening: #575098;
-  --tod-evening-2: #575098;
-  --prio-high: #b25567;
-  --prio-medium: #93863f;
-  --prio-low: #56788c;
+  --tag-line: 40% 80%;
+  --tod-anytime: #f4f2f3;
+  --tod-morning: #feeee8;
+  --tod-morning-2: #fbdccf;
+  --tod-afternoon: #e9edfe;
+  --tod-evening: #e9e2ff;
+  --tod-evening-2: #d9ceff;
+  --prio-high: #fbe8e9;
+  --prio-medium: #faebdd;
+  --prio-low: #e2e6f5;
+  --prio-none: #f4f2f3;
+  --pill-fg: #17161a;
+  --dial-a: #dad2fd;
+  --dial-b: #dfd8fd;
+  --dial-face: #fbfaff;
+  --dial-arc: #9579fd;
+  --dial-tick: rgba(90,60,200,.42);
+  --dial-text: #131215;
+  --dial-ring: #dcd4fc;
+  --done-bar: #d5ccfb;
+  --lift: 0 2px 10px rgba(40,34,60,.055);
   color-scheme: light;
 }
 .night { color: var(--text); }
@@ -214,7 +243,7 @@ a { color: var(--hint); }
 .navbtn:hover { background: var(--hover); color: var(--fg); }
 .navbtn.on { background: var(--chip-selected); color: var(--fg); font-weight: 600; }
 .navbtn span { flex: 1; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--lift); }
 .navfoot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 10px 8px; font-size: 12px; color: var(--text-2); }
 .badges { display: flex; align-items: center; gap: 14px; color: var(--fg); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .badges > span { display: flex; align-items: center; gap: 7px; }
@@ -261,7 +290,7 @@ select.field option { background: var(--raised); }
 /* Check circles (CheckCircle in Components.swift) */
 .check { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 1.8px solid var(--fg); background: transparent; display: flex; align-items: center; justify-content: center; flex: none; position: relative; padding: 0; }
 .check.sm { width: 17px; height: 17px; border-width: 1.6px; }
-.check.done { background: var(--inv); }
+.check.done { background: var(--ink); }
 .check.done svg { animation: pp .3s cubic-bezier(.3,1.6,.5,1) both; }
 .check.skipped { background: var(--skipped); border-color: var(--skipped); }
 .check .ring { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--hint); animation: rg .55s ease-out both; pointer-events: none; }
@@ -296,8 +325,8 @@ select.field option { background: var(--raised); }
 .swatch.on { border-color: var(--fg); }
 
 /* Pills (Pill in Components.swift, iPhone colours) */
-.todpill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 11px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #fff; }
-.pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 13px 0 12px; border: none; border-radius: 15px; font-size: 12px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+.todpill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 11px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--pill-fg); }
+.pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 13px 0 12px; border: none; border-radius: 15px; font-size: 12px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--pill-fg); white-space: nowrap; }
 .pill.pick { position: relative; overflow: hidden; height: 30px; padding: 0 14px 0 12px; }
 .pill.pick.dim::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--sheet) 55%, transparent); pointer-events: none; }
 .pill.pick.on { box-shadow: inset 0 0 0 1.5px rgba(var(--fg-rgb),.85); }
@@ -321,7 +350,7 @@ select.field option { background: var(--raised); }
 .sections { container: plan / inline-size; max-width: 880px; padding: 18px 18px 40px; display: flex; flex-direction: column; gap: 18px; }
 .section { display: flex; flex-direction: column; gap: 8px; }
 .section > .pill { align-self: flex-start; margin-bottom: 2px; }
-.task { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 2px 4px 2px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; width: 100%; color: var(--fg); position: relative; }
+.task { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 2px 4px 2px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-align: left; width: 100%; color: var(--fg); position: relative; box-shadow: var(--lift); }
 .task:hover { background: var(--card-hover); }
 .task.off .tt b, .task.off .tt small { color: var(--text-4); }
 .task.now { border-color: rgba(140,123,235,.7); box-shadow: inset 0 0 0 .5px rgba(140,123,235,.7); }
@@ -343,7 +372,7 @@ select.field option { background: var(--raised); }
 .routine { display: flex; flex-direction: column; gap: 8px; }
 .rcard { min-height: 56px; padding-right: 14px; }
 .rring { --size: 34px; width: var(--size); height: var(--size); flex: none; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--done, 0%), var(--track) 0); }
-.rring > span { width: calc(var(--size) - 6px); height: calc(var(--size) - 6px); border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--card); box-shadow: 0 0 0 2px var(--card); }
+.rring > span { width: calc(var(--size) - 6px); height: calc(var(--size) - 6px); border-radius: 50%; display: grid; place-items: center; color: var(--pill-fg); background: var(--card); box-shadow: 0 0 0 2px var(--card); }
 .rring.tod-morning > span { background: var(--tod-morning-2); } .rring.tod-afternoon > span { background: var(--tod-afternoon); } .rring.tod-evening > span { background: var(--tod-evening-2); } .rring.tod-anytime > span { background: var(--pill); }
 .task.rcard .tt b { font-size: 14.5px; }
 .task.rcard.done .tt b { text-decoration: none; }
@@ -490,7 +519,7 @@ select.field option { background: var(--raised); }
 .focusscreen .dial { width: clamp(170px, 42vh, 360px); height: clamp(170px, 42vh, 360px); }
 .ftitle { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; text-align: center; max-width: 560px; }
 .fbuttons { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
-.fmain { height: 48px; padding: 0 28px; border: none; border-radius: 24px; background: var(--fmain); color: #fff; font-size: 15.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 12px; max-width: 440px; }
+.fmain { height: 48px; padding: 0 28px; border: none; border-radius: 24px; background: var(--fmain); color: var(--fmain-fg); font-size: 15.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 12px; max-width: 440px; }
 .btn.rounded { height: 34px; padding: 0 16px; border-radius: 17px; }
 .fspan { font-size: 14px; font-weight: 500; color: rgba(var(--fg-rgb),.78); font-variant-numeric: tabular-nums; }
 .fclock { font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -557,13 +586,13 @@ select.field option { background: var(--raised); }
 .wkany { border-bottom: 1px solid var(--line-soft); position: sticky; top: 65px; background: var(--panel); z-index: 4; }
 .wkany > div { min-height: 34px; padding: 4px; border-left: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 3px; }
 .wkany .lbl { border-left: none; align-items: flex-end; justify-content: center; padding-right: 8px; font-size: 10.5px; color: var(--text-4); }
-.anychip { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 3px; border-radius: 13px; background: var(--card); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-align: left; width: 100%; }
+.anychip { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 3px; border-radius: 13px; background: var(--card); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-align: left; width: 100%; box-shadow: var(--lift); }
 .anychip:hover { background: var(--card-hover); }
 .wkrou > .lbl { border: none; background: transparent; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 8px 0 0; }
 .wkrou > .lbl:hover { color: var(--fg); }
 .wkrou .chev { display: flex; transition: transform .2s; } .wkrou .closed .chev { transform: rotate(-90deg); }
 .wkrou + .wkany { position: static; }
-.rchip { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 12px; font-weight: 600; width: 100%; overflow: hidden; }
+.rchip { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 3px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 12px; font-weight: 600; width: 100%; overflow: hidden; box-shadow: var(--lift); }
 .rchip:hover { background: var(--card-hover); }
 .rchip .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .rchip small { color: var(--text-3); font-size: 11px; font-weight: 500; }
@@ -578,7 +607,7 @@ select.field option { background: var(--raised); }
 .wkcol.today { background-color: var(--today); }
 .hours { position: relative; }
 .hours span { position: absolute; right: 8px; font-size: 10.5px; color: var(--text-4); transform: translateY(-7px); white-space: nowrap; }
-.blk { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-align: left; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 3px 7px 3px 3px; }
+.blk { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-align: left; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 3px 7px 3px 3px; box-shadow: var(--lift); }
 .blk:hover { background: var(--card-hover); z-index: 3; }
 .blk.now { border-color: rgba(140,123,235,.7); }
 .blk .t { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 600; }
@@ -612,7 +641,7 @@ select.field option { background: var(--raised); }
 .listnav button.l span.n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .listbody { flex: 1; min-width: 0; overflow-y: auto; background: var(--panel); }
 .listbody .sections { padding-top: 16px; }
-.item { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 2px 4px 2px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.item { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 2px 4px 2px 11px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lift); }
 .item:hover { background: var(--card-hover); }
 .item .ttl { flex: 1; min-width: 0; padding: 6px 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item.done .ttl { text-decoration: line-through; text-decoration-color: var(--text-3); color: var(--text-3); }
@@ -635,16 +664,23 @@ select.field option { background: var(--raised); }
 .stat .k { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 .moodbtn { flex: 1; height: 44px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); font-size: 20px; padding: 0; }
 .moodbtn.on { background: var(--chip-selected); border: 1.5px solid var(--hint); }
-/* Progress takes the colour of the furthest milestone reached, and fades to the next one when it unlocks.
-   Every layer is solid, so Windows can still draw the text with ClearType. */
-@property --tint { syntax: '<color>'; inherits: true; initial-value: #5f5c66; }
-.app { transition: --tint 1.4s ease; }
-.app.journey { --bg: color-mix(in oklab, var(--tint) 11%, var(--base)); --panel: color-mix(in oklab, var(--tint) 9%, var(--base)); }
-.tinted { background: radial-gradient(75% 230px at 50% 92px, color-mix(in oklab, var(--tint) 34%, transparent), transparent) no-repeat, linear-gradient(to bottom, color-mix(in oklab, var(--tint) 62%, var(--deep)) 0, color-mix(in oklab, var(--tint) 30%, #0b0a0d) 230px, var(--panel) 620px); }
+/* Progress glows at the top in the colour of the furthest milestone reached, and fades to the next one when it unlocks.
+   The glow lies on a solid colour, so Windows can still draw the text with ClearType. */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: #4a4550; }
+.app { transition: --tint 1.4s ease; --tint: var(--tint-night, #4a4550); }
+html[data-theme='light'] .app { --tint: var(--tint-day, #dfd9e3); }
+.tinted { background: radial-gradient(74% 340px at 50% -18px, var(--tint) 0, color-mix(in srgb, var(--tint) 72%, transparent) 26%, color-mix(in srgb, var(--tint) 36%, transparent) 56%, color-mix(in srgb, var(--tint) 10%, transparent) 84%, transparent 100%) no-repeat, var(--panel); }
 .sicon { display: block; flex: none; margin: 0 -14px; pointer-events: none; }
 .sicon.locked { filter: grayscale(1) brightness(.62); opacity: .62; }
+/* The milestones are lights in a night sky. On a light page each one brings its own bit of that sky. */
+.sky { display: grid; place-items: center; }
+html[data-theme='light'] .sky { position: relative; isolation: isolate; }
+html[data-theme='light'] .sky::before { content: ''; position: absolute; z-index: -1; width: calc(var(--sky) * .84); height: calc(var(--sky) * .84); border-radius: 50%; background: radial-gradient(circle at 50% 24%, color-mix(in oklab, var(--night) 82%, #ffffff), color-mix(in oklab, var(--night) 78%, #000000) 58%, color-mix(in oklab, var(--night) 40%, #06050a)); box-shadow: 0 6px 18px color-mix(in srgb, var(--night) 34%, transparent), inset 0 0 0 1px rgba(255,255,255,.14); }
+html[data-theme='light'] .sky.off::before { background: radial-gradient(circle at 50% 24%, #ffffff, #efedf1); box-shadow: inset 0 0 0 1px #e6e3e9, 0 2px 8px rgba(40,34,60,.06); }
+html[data-theme='light'] .sky .sicon { transform: scale(.78); }
+html[data-theme='light'] .sky.off .sicon { filter: grayscale(1) invert(1) brightness(.92) contrast(.7); opacity: .4; }
 .jgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; padding: 0 16px 18px; max-width: 1120px; margin: 0 auto; }
-.jcard { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.jcard { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--lift); }
 .jcard.stats { flex-direction: row; gap: 0; padding: 0; grid-column: 1 / -1; }
 .jcard .vline { width: 1px; margin: 14px 0; background: var(--pill); }
 .jhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -653,7 +689,7 @@ select.field option { background: var(--raised); }
 .meter { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 34px 8px 18px; }
 .mtop { position: relative; height: 62px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .micon { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; }
-.mval { position: relative; font-family: var(--serif); font-weight: 700; font-size: 32px; line-height: 1; text-shadow: 0 0 6px var(--shadow); }
+.mval { position: relative; font-family: var(--serif); font-weight: 700; font-size: 32px; line-height: 1; text-shadow: 0 0 6px var(--meter-halo, var(--shadow)); }
 .mlabel { margin-top: 6px; font-size: 11.5px; font-weight: 500; letter-spacing: .06em; }
 .mtrack { margin-top: 20px; width: 90px; height: 6px; border-radius: 3px; background: var(--pill); overflow: hidden; }
 .mtrack span { display: block; height: 6px; border-radius: 3px; }
@@ -661,7 +697,7 @@ select.field option { background: var(--raised); }
 .bars { display: flex; align-items: flex-end; gap: 9px; height: 108px; }
 .wbar { flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: center; }
 .wbar small { font-size: 11px; font-weight: 600; color: var(--text-3); min-height: 13px; }
-.wbar span { display: block; border-radius: 6px; background: #4a4366; transform-origin: bottom; animation: grow .6s cubic-bezier(.3,1.4,.5,1) both; }
+.wbar span { display: block; border-radius: 6px; background: var(--done-bar); transform-origin: bottom; animation: grow .6s cubic-bezier(.3,1.4,.5,1) both; }
 .wbar.today span { background: var(--accent); }
 .wbar b, .moodday b { font-size: 11.5px; font-weight: 600; color: var(--text-3); }
 .wbar.today b, .moodday.today b { color: var(--fg); }
@@ -824,6 +860,7 @@ html:not([data-window="main"]) body { padding: 0; }
 .menunote { padding: 0 12px 6px; font-size: 12px; color: var(--text-3); max-width: 260px; }
 .caldot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 .how { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+html[data-theme='light'] { --meter-halo: #ffffff; }
 html[data-theme='light'] .event { background: color-mix(in srgb, var(--ev) 32%, transparent); }
 html[data-theme='light'] .event:hover { background: color-mix(in srgb, var(--ev) 48%, transparent); }
 html[data-theme='light'] .evblk { background: color-mix(in srgb, var(--ev) 38%, var(--panel)); }

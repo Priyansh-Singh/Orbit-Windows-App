@@ -226,7 +226,7 @@ export function PriorityMenu({ at, value, onPick, onClose }: { at: At; value: Pr
     <Menu at={at} onClose={onClose}>
       {PRIORITIES.map((p) => (
         <button role="menuitemradio" aria-checked={value === p} key={p} onClick={() => (onClose(), onPick(p))}>
-          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, border: p === 'none' ? '1px solid #55555a' : 'none' }} />
+          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, boxShadow: 'inset 0 0 0 1px rgba(var(--fg-rgb),.3)' }} />
           <span style={{ flex: 1 }}>{priorityName(p)}</span>
           {value === p && <IconCheck size={13} />}
         </button>

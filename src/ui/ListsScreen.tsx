@@ -74,7 +74,7 @@ function ItemMenu({ item, list, at, onClose }: { item: TodoItem; list: TodoList;
       <hr />
       {PRIORITIES.map((p) => (
         <button role="menuitemradio" aria-checked={item.priority === p} key={p} onClick={act(() => store.setPriority(p, item.id, list.id))}>
-          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, border: p === 'none' ? '1px solid #55555a' : 'none' }} />
+          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, boxShadow: 'inset 0 0 0 1px rgba(var(--fg-rgb),.3)' }} />
           <span style={{ flex: 1 }}>{priorityName(p)}</span>
           {item.priority === p && <IconCheck size={13} />}
         </button>

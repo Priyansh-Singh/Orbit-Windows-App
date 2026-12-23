@@ -227,11 +227,11 @@ export function App() {
   const reached = ui.screen === 'progress' ? reachedMilestone(store.data.unlockedMilestones, store.streak) : undefined;
 
   return (
-    <div class={`app ${ui.screen === 'progress' ? 'journey' : ''}`} style={reached ? { '--tint': STREAK_ICONS[reached.palette].tint } : undefined}>
+    <div class="app" style={reached ? { '--tint-night': STREAK_ICONS[reached.palette].night, '--tint-day': STREAK_ICONS[reached.palette].day } : undefined}>
       <TitleBar />
       <div class="body">
         <Nav />
-        <main class={`panel ${ui.screen === 'progress' ? 'night' : ''}`}>{main}</main>
+        <main class="panel">{main}</main>
         {aside}
       </div>
       {ui.detail && <TaskDetail key={ui.detail.id + ui.detail.key} request={ui.detail} />}

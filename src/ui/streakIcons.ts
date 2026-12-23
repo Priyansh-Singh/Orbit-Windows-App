@@ -1043,20 +1043,22 @@ export interface StreakIconArt {
   draw: (c: Ctx, t: number, a: number, px: number) => void;
   /** A good-looking moment, for when it stands still. */
   still: number;
-  /** The colour the Journey screen takes once it's reached. */
-  tint: string;
+  /** The glow at the top of Progress once it's reached, in dark mode. Also the sky behind the icon in light mode. */
+  night: string;
+  /** The same glow in light mode. */
+  day: string;
 }
 
 /** By Milestone.palette. */
 export const STREAK_ICONS: StreakIconArt[] = [
-  { draw: spark, still: 3.1, tint: '#7d6fc4' },
-  { draw: ember, still: 2.2, tint: '#b8432b' },
-  { draw: moonrise, still: 10.4, tint: '#5570c4' },
-  { draw: comet, still: 2.0, tint: '#1f8db0' },
-  { draw: nebula, still: 4.0, tint: '#a83a98' },
-  { draw: aurora, still: 5.0, tint: '#1f9268' },
-  { draw: supernova, still: 12.2, tint: '#c08428' },
-  { draw: fullOrbit, still: 9.3, tint: '#6a45dc' },
+  { draw: spark, still: 3.1, night: '#2f2a80', day: '#b9b1f3' },
+  { draw: ember, still: 2.2, night: '#80261a', day: '#f5a28f' },
+  { draw: moonrise, still: 10.4, night: '#24408a', day: '#a9bdf6' },
+  { draw: comet, still: 2.0, night: '#0e5470', day: '#97d4eb' },
+  { draw: nebula, still: 4.0, night: '#701f64', day: '#eda8e1' },
+  { draw: aurora, still: 5.0, night: '#0d5f42', day: '#98dfbf' },
+  { draw: supernova, still: 12.2, night: '#774b10', day: '#f7d093' },
+  { draw: fullOrbit, still: 9.3, night: '#3e259c', day: '#bda8f9' },
 ];
 
 /** The age of an icon that was unlocked long ago. */
