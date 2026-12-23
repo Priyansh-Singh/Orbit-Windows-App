@@ -103,6 +103,17 @@ async function click(title, name, { last = false } = {}) {
   await desk('click', { x: t.x, y: t.y });
   await sleep(350);
 }
+/** Turns the mouse wheel over the page until something is on screen. */
+async function scrollTo(title, name) {
+  const w = await win(title);
+  const at = { x: Math.round(w.x + w.w * 0.6), y: Math.round(w.y + w.h * 0.6) };
+  for (let i = 0; i < 25; i++) {
+    if (named(await things(title), name)) return sleep(300);
+    await desk('wheel', { ...at, clicks: -2 });
+    await sleep(250);
+  }
+  throw new Error(`${name} isn't anywhere down the page in "${title}"`);
+}
 /** Clicks Orbit's tray icon, opening the "hidden icons" corner first if Windows put it there. */
 async function clickTray(right = false) {
   const inside = async (cls) => {
@@ -400,8 +411,21 @@ const run = {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });
     await ready();
-    await check('Google is asked about a Gemini key, and a made-up one is refused', async () => {
+    await check('A real Google calendar is read', async () => {
       await click('Orbit', 'Settings');
+      await scrollTo('Orbit', 'Add a calendar');
+      await click('Orbit', 'Add a calendar');
+      await scrollTo('Orbit', 'Add calendar');
+      await click('Orbit', 'Calendar address');
+      await desk('type', { text: 'https://calendar.google.com/calendar/ical/en.indian%23holiday%40group.v.calendar.google.com/public/basic.ics' });
+      await click('Orbit', 'Add calendar');
+      await see('Orbit', 'Up to date', 40_000);
+      await screenshot('calendar');
+      const { sources } = JSON.parse(readFileSync(join(DATA, 'calendars.json'), 'utf8'));
+      if (!/BEGIN:VEVENT/.test(sources[0]?.text ?? '')) throw new Error('the calendar has no events');
+    });
+    await check('Google is asked about a Gemini key, and a made-up one is refused', async () => {
+      await scrollTo('Orbit', 'Set up Gemini');
       await click('Orbit', 'Set up Gemini');
       await sleep(300);
       await desk('type', { text: 'made-up-key' });

@@ -1,18 +1,19 @@
 // Add task and Edit task (TaskEditor in TaskSheets.swift): one page for a task on a day or an item on a list.
 // Each row shows its value; clicking it opens the choices underneath.
 import { useState } from 'preact/hooks';
-import { EMOJI_CHOICES } from '../../model/catalog';
 import { dateFromKey, duration, shortTitle, timeString, weekday, weekdayShortOf } from '../../model/day';
 import { draftDay, draftMinutes, isNewDraft, saveDraft, wasRepeating, withTitle, type EntryDraft } from '../../model/draft';
 import { isRoutine, ROUTINE_TITLE } from '../../model/routines';
 import { store } from '../../model/store';
-import { DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
-import { EmojiBadge, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { CUSTOM_COLOR, customColor, DEFAULT_START, newId, TIME_LABEL, TIMES_OF_DAY, timeOfDayFromMinute, type Priority, type TimeOfDay } from '../../model/types';
+import { EmojiBadge, hexOf, itemColor, PASTEL_NAMES, pastel } from '../art';
+import { EmojiPicker } from '../EmojiPicker';
 import { BreakItDown } from '../GeminiSetup';
 import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '../icons';
 import { Menu, under, type At } from '../menu';
 import { Calendar, DURATIONS, SheetHead, SheetRow, StepsField } from '../sheet';
 import { ui, useAutoFocus, useEscape } from '../state';
+import { TagsField } from '../tags';
 import { DeleteMenu } from './TaskDetail';
 
 const WEEK = [2, 3, 4, 5, 6, 7, 1];
@@ -105,11 +106,12 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
                 {!onList && (
                   <div class="colours">
                     {PASTEL_NAMES.map((n, i) => <button type="button" key={n} class={`swatch ${draft.color === i ? 'on' : ''}`} style={{ background: pastel(i) }} aria-label={n} title={n} aria-pressed={draft.color === i} onClick={() => set({ color: i })} />)}
+                    <label class={`swatch any ${draft.color >= CUSTOM_COLOR ? 'on' : ''}`} style={draft.color >= CUSTOM_COLOR ? { background: hexOf(draft.color) } : undefined} title="Any colour">
+                      <input type="color" aria-label="Any colour" value={hexOf(draft.color)} onInput={(e) => set({ color: customColor((e.target as HTMLInputElement).value) })} />
+                    </label>
                   </div>
                 )}
-                <div class="emojigrid">
-                  {EMOJI_CHOICES.map((e) => <button type="button" key={e} class={e === draft.emoji ? 'on' : ''} onClick={() => set({ emoji: e, emojiTouched: true })}>{e}</button>)}
-                </div>
+                <EmojiPicker value={draft.emoji} onPick={(emoji) => set({ emoji, emojiTouched: true })} />
               </div>
             )}
           </div>
@@ -139,6 +141,12 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
                     )}
                     <button type="button" role="switch" aria-checked={draft.startMinute !== undefined} class={`toggle ${draft.startMinute !== undefined ? 'on' : ''}`} aria-label="Start at an exact time" onClick={() => setTime(draft.startMinute === undefined ? DEFAULT_START[draft.timeOfDay] : undefined)} />
                   </div>
+                  {draft.startMinute !== undefined && (
+                    <div class="fine">
+                      <span>Start the focus timer by itself</span>
+                      <button type="button" role="switch" aria-checked={draft.autoStart} class={`toggle ${draft.autoStart ? 'on' : ''}`} aria-label="Start the focus timer by itself" onClick={() => set({ autoStart: !draft.autoStart })} />
+                    </div>
+                  )}
                 </SheetRow>
               </>
             )}
@@ -185,6 +193,7 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
               onAdd={(steps) => (setTouched(true), setDraft((d) => ({ ...d, steps: [...d.steps, ...steps] })))}
               onUndo={(ids) => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => !ids.has(s.id)) }))} />
           </div>
+          <div class="scard pad"><TagsField tags={draft.tags} onTags={(tags) => set({ tags })} /></div>
           <textarea class="scard notesfield" rows={3} placeholder="Anything to remember?" value={draft.notes} aria-label="Notes" onInput={(e) => set({ notes: (e.target as HTMLTextAreaElement).value })} />
           {!isNew && <button type="button" class="scard deletebtn" onClick={(e) => setMenu({ kind: 'delete', at: { ...under(e), x: e.clientX || under(e).x } })}>Delete task</button>}
         </div>
@@ -217,7 +226,7 @@ export function PriorityMenu({ at, value, onPick, onClose }: { at: At; value: Pr
     <Menu at={at} onClose={onClose}>
       {PRIORITIES.map((p) => (
         <button role="menuitemradio" aria-checked={value === p} key={p} onClick={() => (onClose(), onPick(p))}>
-          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, border: p === 'none' ? '1px solid #55555a' : 'none' }} />
+          <span class={`prio-${p}`} style={{ width: 10, height: 10, borderRadius: 5, boxShadow: 'inset 0 0 0 1px rgba(var(--fg-rgb),.3)' }} />
           <span style={{ flex: 1 }}>{priorityName(p)}</span>
           {value === p && <IconCheck size={13} />}
         </button>

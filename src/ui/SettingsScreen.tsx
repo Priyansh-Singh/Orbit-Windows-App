@@ -1,12 +1,15 @@
 // Settings, in the same boxed panel as every other screen.
 import { useEffect, useState } from 'preact/hooks';
 import { appVersion, isLaunchAtLogin, openUrl, setCloseToTray, setLaunchAtLogin } from '../bridge';
+import { calendars } from '../calendars';
 import { focus, NOISE_KINDS, NOISE_LABEL } from '../focus';
 import { gemini } from '../gemini';
+import { APP_ICONS, FONTS, playDone, SOUNDS, THEMES } from '../look';
 import { store } from '../model/store';
 import type { AppSettings } from '../model/types';
 import { quickAddShortcut, registerQuickAdd } from '../shell';
 import { engine } from '../sync/engine';
+import { CalendarGroup } from './CalendarSettings';
 import { setNoise } from './FocusScreen';
 import { GeminiConnect } from './GeminiSetup';
 import { GitHubConnect } from './GitHubConnect';
@@ -65,7 +68,7 @@ function SyncGroup() {
         <IconCloud ok={!failed} size={18} />
         <div class="sl">
           <b>{engine.repoName}</b>
-          <small style={failed ? { color: '#f2c9d0' } : undefined}>{engine.statusText}</small>
+          <small style={failed ? { color: 'var(--error)' } : undefined}>{engine.statusText}</small>
         </div>
         {engine.isOn && <button class="btn" disabled={engine.phase === 'syncing'} onClick={() => engine.sync()}><IconRefresh size={13} />Sync now</button>}
       </div>
@@ -107,6 +110,38 @@ function GeminiGroup() {
   );
 }
 
+const ICONS = import.meta.glob<string>('../appicons/*.png', { eager: true, import: 'default' });
+
+function LookGroup() {
+  const s = store.settings;
+  const set = (change: Partial<AppSettings>) => store.updateSettings(change);
+  return (
+    <div class="sgroup">
+      <h3>Look and sound</h3>
+      <Row title="Appearance">
+        <div class="seg">{THEMES.map(([v, l]) => <button key={v} class={s.theme === v ? 'on' : ''} aria-pressed={s.theme === v} onClick={() => set({ theme: v })}>{l}</button>)}</div>
+      </Row>
+      <Row title="Font" sub="Lexend and OpenDyslexic are made to be easier to read.">
+        <div class="seg">{FONTS.map(([v, l]) => <button key={v} class={`font-${v} ${s.font === v ? 'on' : ''}`} aria-pressed={s.font === v} onClick={() => set({ font: v })}>{l}</button>)}</div>
+      </Row>
+      <Row title="When you finish something">
+        <div class="seg">{SOUNDS.map(([v, l]) => <button key={v} class={s.doneSound === v ? 'on' : ''} aria-pressed={s.doneSound === v} onClick={() => (set({ doneSound: v }), playDone(v))}>{l}</button>)}</div>
+      </Row>
+      <div class="srow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10, padding: '12px 14px 14px' }}>
+        <div class="sl"><b>App icon</b><small>Changes the taskbar and the tray. The Start menu keeps Full Orbit.</small></div>
+        <div class="iconpick">
+          {APP_ICONS.map(([v, l]) => (
+            <button key={v} class={s.appIcon === v ? 'on' : ''} aria-pressed={s.appIcon === v} onClick={() => set({ appIcon: v })}>
+              <img src={ICONS[`../appicons/${v}.png`]} alt="" width={52} height={52} />
+              <span>{l}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   useSubscribe(store, focus);
   const s = store.settings;
@@ -137,7 +172,9 @@ export function SettingsScreen() {
             </div>
           </div>
 
+          <LookGroup />
           <SyncGroup />
+          <CalendarGroup />
           <GeminiGroup />
 
           <div class="sgroup">
@@ -220,6 +257,7 @@ export function SettingsScreen() {
             focus.detach();
             await engine.disconnect();
             await gemini.turnOff();
+            await calendars.forgetAll();
             await store.resetEverything();
             ui.set({ screen: 'plan', planMode: 'day', cursor: new Date(), listId: null });
           }} />

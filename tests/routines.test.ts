@@ -59,7 +59,8 @@ describe('milestone icons', () => {
     expect(reachedMilestone([], 0)).toBeUndefined();
     expect(reachedMilestone([], 4)?.name).toBe('Ember');
     expect(reachedMilestone([1, 3, 7], 0)?.name).toBe('Moonrise');
-    expect(new Set(MILESTONES.map((m) => STREAK_ICONS[m.palette].tint)).size).toBe(8);
+    expect(new Set(MILESTONES.map((m) => STREAK_ICONS[m.palette].night)).size).toBe(8);
+    expect(new Set(MILESTONES.map((m) => STREAK_ICONS[m.palette].day)).size).toBe(8);
   });
 
   it('draws every icon at any size and moment with real numbers', () => {

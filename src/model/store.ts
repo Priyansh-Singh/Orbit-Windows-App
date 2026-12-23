@@ -2,6 +2,8 @@
 // so a tick, a skip or a streak means the same thing on both.
 import { readFile, writeFile } from '../bridge';
 import { guessEmoji, guessMinutes, LIST_TEMPLATES, type CatalogItem } from './catalog';
+import { changesTime, placed, taskOrder, type Spot } from './arrange';
+import { carriedTo, leftovers, type Leftover } from './leftovers';
 import { addDays, dateFromKey, dayKey, isToday, minuteOfDay, weekday } from './day';
 import { currentStreak } from './streaks';
 import {
@@ -19,14 +21,7 @@ export function occurs(task: PlanTask, key: string, wd: number): boolean {
   return task.repeatDays.includes(wd);
 }
 
-export function taskOrder(a: PlanTask, b: PlanTask): number {
-  const as = a.startMinute;
-  const bs = b.startMinute;
-  if (as !== undefined && bs !== undefined) return as === bs ? Date.parse(a.createdAt) - Date.parse(b.createdAt) : as - bs;
-  if (as !== undefined) return -1;
-  if (bs !== undefined) return 1;
-  return Date.parse(a.createdAt) - Date.parse(b.createdAt);
-}
+export { taskOrder };
 
 type Listener = () => void;
 
@@ -39,6 +34,8 @@ export class AppStore {
   /** The task that was just finished, for the check-off animation. */
   justDone: { id: string; key: string; at: number } | null = null;
   onLocalChange?: () => void;
+  /** Called when a task or a list item is finished. */
+  onDone?: () => void;
   private listeners = new Set<Listener>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private loaded = false;
@@ -189,6 +186,7 @@ export class AppStore {
     });
     if (becomesDone) {
       this.justDone = { id: task.id, key, at: Date.now() };
+      this.onDone?.();
       this.registerActivity(dateFromKey(key));
     }
     return becomesDone;
@@ -277,12 +275,66 @@ export class AppStore {
     }
   }
 
+  /** Puts a dragged task in its new place, on another day too if `to` says so. A routine can change for good, or only on this day. */
+  place(task: PlanTask, key: string, spot: Spot, { to = key, onlyThis = false } = {}) {
+    const repeats = task.repeatDays.length > 0;
+    if (!repeats) return this.updateTask({ ...placed(task, spot), date: to });
+    if (to === key && (!onlyThis || !changesTime(task, spot))) return this.updateTask(placed(task, spot));
+    const copy: PlanTask = { ...placed(structuredClone(task), spot), id: newId(), repeatDays: [], date: to, startDate: to, excludedDates: [], createdAt: isoNow() };
+    delete copy.endDate;
+    const status = this.data.status[key]?.[task.id];
+    const steps = this.data.subtaskDone[`${key}|${task.id}`];
+    this.mutate((d) => {
+      const i = d.tasks.findIndex((t) => t.id === task.id);
+      if (i >= 0) d.tasks[i] = { ...d.tasks[i], excludedDates: [...d.tasks[i].excludedDates, key] };
+      d.tasks.push(copy);
+      if (status) {
+        delete d.status[key][task.id];
+        if (!Object.keys(d.status[key]).length) delete d.status[key];
+        (d.status[to] ??= {})[copy.id] = status;
+      }
+      if (steps) {
+        delete d.subtaskDone[`${key}|${task.id}`];
+        d.subtaskDone[`${to}|${copy.id}`] = steps;
+      }
+    });
+  }
+
+  // MARK: Leftovers
+
+  get leftovers(): Leftover[] {
+    return leftovers(this.data);
+  }
+
+  /** Moves unfinished tasks from earlier days to `day`. */
+  carryOver(items: Leftover[], day: string) {
+    if (!items.length) return;
+    const ids = new Set(items.map((l) => l.task.id));
+    this.mutate((d) => (d.tasks = d.tasks.map((t) => (ids.has(t.id) ? carriedTo(t, day) : t))));
+  }
+
+  /** Every tag in use, the most used first. */
+  get tags(): string[] {
+    const count = new Map<string, { name: string; n: number }>();
+    const add = (tags?: string[]) => {
+      for (const tag of tags ?? []) {
+        const seen = count.get(tag.toLowerCase());
+        if (seen) seen.n++;
+        else count.set(tag.toLowerCase(), { name: tag, n: 1 });
+      }
+    };
+    for (const t of this.data.tasks) add(t.tags);
+    for (const l of this.data.lists) for (const i of l.items) add(i.tags);
+    return [...count.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).map((x) => x.name);
+  }
+
   /** Takes a task off this day and puts it on a list, with its length, steps and notes. A routine only leaves this day. */
   moveToList(task: PlanTask, fromKey: string, listId: string) {
     if (!this.data.lists.some((l) => l.id === listId)) return;
     const item: TodoItem = { id: newId(), title: task.title, emoji: task.emoji, priority: 'none', done: false, createdAt: isoNow(), minutes: task.minutes };
     if (task.notes) item.notes = task.notes;
     if (task.subtasks.length) item.subtasks = structuredClone(task.subtasks);
+    if (task.tags?.length) item.tags = [...task.tags];
     this.putItem(item, listId);
     this.deleteTask(task, task.repeatDays.length ? fromKey : undefined);
   }
@@ -361,6 +413,7 @@ export class AppStore {
       becameDone = item.done;
       d.totalCompleted = Math.max(0, d.totalCompleted + (becameDone ? 1 : -1));
     });
+    if (becameDone) this.onDone?.();
     if (becameDone) this.registerActivity(new Date());
     return becameDone;
   }
@@ -389,6 +442,7 @@ export class AppStore {
     this.addTask({
       id: newId(), title: item.title, emoji: item.emoji, color: Math.floor(Math.random() * 10), minutes: item.minutes ?? guessMinutes(item.title),
       timeOfDay: 'anytime', repeatDays: [], date: today, startDate: today, excludedDates: [], notes: item.notes ?? '', subtasks: structuredClone(item.subtasks ?? []), createdAt: isoNow(),
+      ...(item.tags?.length ? { tags: [...item.tags] } : {}),
     });
   }
 

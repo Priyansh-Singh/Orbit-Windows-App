@@ -2,27 +2,42 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, duration, hourLabel, isToday, minuteOfDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
 import { groupDay, isOpen, routineLine, routineState, ROUTINE_TITLE, toggleOpen } from '../../model/routines';
+import { calendars } from '../../calendars';
+import type { DayEvent } from '../../model/calendar';
 import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { TIME_LABEL, timeOfDayFromMinute, type PlanTask, type TimeOfDay } from '../../model/types';
 import { EmojiBadge } from '../art';
 import { IconCheck, IconDown, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
+import { EventBlock, eventsFor } from './Events';
 import { matches, openDetail, openMenu } from './common';
+import { grab, WEEK_HOUR as HOUR } from './drag';
 
-const HOUR = 56;
+interface Timed {
+  startMinute?: number;
+  minutes: number;
+}
 
-interface Placed {
-  task: PlanTask;
+interface Placed<T extends Timed = PlanTask> {
+  task: T;
   col: number;
   cols: number;
 }
 
+/** Where a block sits in its day's column. */
+function boxOf(p: Placed<Timed>, top: number) {
+  const gap = 2;
+  // One that runs past midnight stops at the bottom of its day.
+  const height = Math.max(26, (Math.min(p.task.minutes, 1440 - p.task.startMinute!) / 60) * HOUR - 2);
+  return { top: (p.task.startMinute! / 60) * HOUR - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` };
+}
+
 /** Side-by-side columns for tasks that overlap, like a calendar. */
-export function layoutDay(tasks: PlanTask[]): Placed[] {
+export function layoutDay<T extends Timed>(tasks: T[]): Placed<T>[] {
   const timed = tasks.filter((t) => t.startMinute !== undefined).sort((a, b) => a.startMinute! - b.startMinute! || b.minutes - a.minutes);
-  const out: Placed[] = [];
-  let cluster: Placed[] = [];
+  const out: Placed<T>[] = [];
+  let cluster: Placed<T>[] = [];
   let clusterEnd = -1;
   let colEnds: number[] = [];
   const close = () => {
@@ -51,16 +66,14 @@ export function layoutDay(tasks: PlanTask[]): Placed[] {
 function Block({ p, dateKey, top }: { p: Placed; dateKey: string; top: number }) {
   const t = p.task;
   const status = store.statusOf(t, dateKey);
-  // A task that runs past midnight stops at the bottom of its day.
-  const height = Math.max(26, (Math.min(t.minutes, 1440 - t.startMinute!) / 60) * HOUR - 2);
-  const gap = 2;
+  const box = boxOf(p, top);
   const upNext = store.upNextId(dateFromKey(dateKey)) === t.id;
   return (
     <button class={`blk ${status ?? ''} ${upNext && !status ? 'now' : ''}`} aria-label={`${t.title}, ${timeString(t.startMinute!)}${status ? `, ${status}` : ''}`}
-      style={{ top: ((t.startMinute! / 60) * HOUR) - top + 1, height, left: `calc(${(p.col / p.cols) * 100}% + ${gap}px)`, width: `calc(${100 / p.cols}% - ${gap * 2}px)` }}
-      onClick={() => openDetail(t, dateKey)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, dateKey, e)}>
+      style={box}
+      onPointerDown={(e) => grab(e, t, dateKey)} onClick={() => openDetail(t, dateKey)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, dateKey, e)}>
       <span class="t"><EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} /><span class="n">{t.title}</span></span>
-      {height >= 40 && <small>{timeString(t.startMinute!)} · {duration(t.minutes)}</small>}
+      {box.height >= 40 && <small>{timeString(t.startMinute!)} · {duration(t.minutes)}</small>}
     </button>
   );
 }
@@ -83,7 +96,7 @@ function RoutineChip({ tod, tasks, day }: { tod: TimeOfDay; tasks: PlanTask[]; d
 }
 
 export function WeekView({ date }: { date: Date }) {
-  useSubscribe(store);
+  useSubscribe(store, calendars);
   const [now, setNow] = useState(new Date());
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,9 +113,12 @@ export function WeekView({ date }: { date: Date }) {
   const grouped = found.map((tasks) => (grouping ? groupDay(tasks) : { routines: [], rest: tasks }));
   const perDay = unfolded ? found : grouped.map((g) => g.rest);
 
+  const events = days.map((d) => eventsFor(d, ui.search));
+  const timedEvents = events.map((list) => list.filter((e) => !e.allDay));
+
   let firstHour = 6;
   let lastHour = 23;
-  for (const list of perDay) {
+  for (const list of [...perDay, ...timedEvents]) {
     for (const t of list) {
       if (t.startMinute === undefined) continue;
       firstHour = Math.min(firstHour, Math.floor(t.startMinute / 60));
@@ -133,7 +149,7 @@ export function WeekView({ date }: { date: Date }) {
         <div class="wkgrid wkhead">
           <div />
           {days.map((d) => (
-            <div key={dayKey(d)} class={isToday(d) ? 'today' : ''}>
+            <div key={dayKey(d)} class={isToday(d) ? 'today' : ''} data-dropday={dayKey(d)}>
               <button onClick={() => ui.set({ planMode: 'day', cursor: d })} aria-label={`Open ${weekdayShort(d)} ${d.getDate()}`}>
                 <span class="dn">{weekdayShort(d)}</span>
                 <span class="num">{d.getDate()}</span>
@@ -157,11 +173,12 @@ export function WeekView({ date }: { date: Date }) {
             const key = dayKey(d);
             const any = perDay[i].filter((t) => t.startMinute === undefined);
             return (
-              <div key={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
+              <div key={key} data-any={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
+                {events[i].filter((e) => e.allDay).map((e) => <EventBlock key={e.event.id} event={e} dateKey={key} />)}
                 {any.map((t) => {
                   const status = store.statusOf(t, key);
                   return (
-                    <button key={t.id} class={`anychip ${status ?? ''}`} onClick={() => openDetail(t, key)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, key, e)}>
+                    <button key={t.id} class={`anychip ${status ?? ''}`} onPointerDown={(e) => grab(e, t, key)} onClick={() => openDetail(t, key)} onDblClick={(e) => e.stopPropagation()} onContextMenu={(e) => openMenu(t, key, e)}>
                       <EmojiBadge emoji={t.emoji} color={t.color} size={19} muted={!!status} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
                     </button>
@@ -181,9 +198,11 @@ export function WeekView({ date }: { date: Date }) {
             const key = dayKey(d);
             const today = isToday(d);
             return (
-              <div key={key} class={`wkcol ${today ? 'today' : ''}`} style={{ backgroundSize: `100% ${HOUR}px` }}
+              <div key={key} class={`wkcol ${today ? 'today' : ''}`} data-col={key} data-top={top} style={{ backgroundSize: `100% ${HOUR}px` }}
                 onDblClick={(e) => newAt(d, e)}>
-                {layoutDay(perDay[i]).map((p) => <Block key={p.task.id} p={p} dateKey={key} top={top} />)}
+                {layoutDay<PlanTask | DayEvent>([...timedEvents[i], ...perDay[i]]).map((p) =>
+                  'event' in p.task ? <EventBlock key={p.task.event.id} event={p.task} dateKey={key} box={boxOf(p, top)} /> : <Block key={p.task.id} p={p as Placed} dateKey={key} top={top} />,
+                )}
                 {today && nowMinute >= firstHour * 60 && nowMinute <= lastHour * 60 && (
                   <div class="wknow" style={{ top: ((nowMinute / 60) * HOUR) - top }} />
                 )}

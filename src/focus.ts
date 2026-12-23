@@ -2,7 +2,7 @@
 // It lives in the main window, so it keeps running when the window is hidden in the tray.
 import { notify, setTaskbarProgress } from './bridge';
 import { minuteOfDay, timeString } from './model/day';
-import type { PlanTask } from './model/types';
+import type { PlanTask, Subtask } from './model/types';
 
 export type FocusPhase = 'idle' | 'running' | 'paused' | 'finished';
 export type NoiseKind = 'off' | 'brown' | 'pink' | 'white';
@@ -25,6 +25,9 @@ export interface FocusState {
   /** When the session started, in milliseconds. */
   startedAt: number;
   alarm: boolean;
+  /** The timed step that's running, and how many come after it. */
+  step?: string;
+  stepsLeft: number;
 }
 
 /** What's left, as "24:07" or "1:02:30". */
@@ -62,6 +65,10 @@ export class FocusTimer {
   /** Whether Windows says so when the time is up. */
   alarm = true;
   finishCount = 0;
+  /** Timed steps still to come. The first one is the one that's running. */
+  steps: Subtask[] = [];
+  /** Called when a timed step is over, so it can be ticked off. */
+  onStepDone?: (stepId: string, taskId: string, key: string) => void;
   /** Called with the whole minutes focused when a session ends. */
   onFocused?: (minutes: number) => void;
   /** Called when a session runs to its end. */
@@ -117,6 +124,49 @@ export class FocusTimer {
     this.changed();
   }
 
+  /** Runs a task's timed steps one after the other. */
+  startSteps(task: PlanTask, key: string, steps: Subtask[]) {
+    const timed = steps.filter((s) => s.minutes);
+    if (!timed.length) return;
+    this.attach(task, key);
+    this.steps = timed;
+    this.minutes = Math.min(60, timed[0].minutes!);
+    this.start();
+  }
+
+  /** Ticks off the step that's running and goes on to the next one, or ends with the last. */
+  nextStep() {
+    const step = this.steps[0];
+    if (!step || !this.taskId || !this.taskKey) return;
+    const spent = Math.floor((this.sessionTotal - this.remaining()) / 60);
+    if (spent > 0) this.onFocused?.(spent);
+    this.stepOver();
+  }
+
+  private stepOver() {
+    const step = this.steps[0];
+    this.onStepDone?.(step.id, this.taskId!, this.taskKey!);
+    this.steps = this.steps.slice(1);
+    const next = this.steps[0];
+    if (!next) {
+      this.end();
+      return;
+    }
+    if (this.alarm) void notify(`Next: ${next.title}`, `${next.minutes} min${step ? ` · ${step.title} is done` : ''}`);
+    this.minutes = Math.min(60, next.minutes!);
+    this.start();
+  }
+
+  private end() {
+    this.phase = 'finished';
+    this.stopTicking();
+    this.finishCount++;
+    this.noise.suspend();
+    if (this.alarm) void notify('Focus session done ✨', this.label ? `Nice work on ${this.label}. Take a breath.` : 'Nice work. Take a breath and stretch.');
+    this.changed();
+    this.onFinished?.();
+  }
+
   pause() {
     if (this.phase !== 'running') return;
     this.pausedRemaining = this.remaining();
@@ -169,6 +219,7 @@ export class FocusTimer {
     this.phase = 'idle';
     this.endAt = 0;
     this.pausedRemaining = 0;
+    this.steps = [];
     this.noise.suspend();
     this.changed();
   }
@@ -181,6 +232,7 @@ export class FocusTimer {
     this.emoji = task.emoji;
     this.color = task.color;
     this.minutes = Math.min(60, Math.max(1, task.minutes));
+    this.steps = [];
     this.phase = 'idle';
     this.changed();
   }
@@ -190,6 +242,7 @@ export class FocusTimer {
     this.taskKey = undefined;
     this.label = '';
     this.emoji = '';
+    this.steps = [];
     this.changed();
   }
 
@@ -212,6 +265,8 @@ export class FocusTimer {
       color: this.color,
       startedAt: this.startedAt,
       alarm: this.alarm,
+      step: this.steps[0]?.title,
+      stepsLeft: Math.max(0, this.steps.length - 1),
     };
   }
 
@@ -229,14 +284,9 @@ export class FocusTimer {
 
   private tick() {
     if (this.phase === 'running' && this.remaining() <= 0) {
-      this.phase = 'finished';
-      this.stopTicking();
-      this.finishCount++;
-      this.noise.suspend();
       this.onFocused?.(this.sessionMinutes);
-      if (this.alarm) void notify('Focus session done ✨', this.label ? `Nice work on ${this.label}. Take a breath.` : 'Nice work. Take a breath and stretch.');
-      this.changed();
-      this.onFinished?.();
+      if (this.steps.length) this.stepOver();
+      else this.end();
       return;
     }
     const second = Math.ceil(this.remaining());

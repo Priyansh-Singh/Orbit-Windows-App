@@ -1,6 +1,7 @@
 // How Orbit's small windows (focus, quick add, tray, reminders) talk to the main window,
 // which owns the data, the sync and the focus timer.
 import { emit, listen } from './bridge';
+import { applyLook } from './look';
 import type { FocusState, NoiseKind } from './focus';
 import { store } from './model/store';
 import type { AppData } from './model/types';
@@ -10,6 +11,7 @@ export type Command =
   | { type: 'focus.stop' }
   | { type: 'focus.reset' }
   | { type: 'focus.addMinute' }
+  | { type: 'focus.nextStep' }
   | { type: 'focus.minutes'; minutes: number }
   | { type: 'focus.finishTask' }
   | { type: 'focus.noise'; noise: NoiseKind }
@@ -57,6 +59,7 @@ class Remote {
   async start() {
     await listen<Mirror>(EV_STATE, (m) => {
       store.mirror(m.data);
+      applyLook(m.data.settings);
       this.sync = m.sync;
       this.ready = true;
       this.changed();

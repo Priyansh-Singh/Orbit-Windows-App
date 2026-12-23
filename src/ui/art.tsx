@@ -3,6 +3,7 @@
 // the focus dial and the check-off confetti.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { CUSTOM_COLOR } from '../model/types';
 
 let uid = 0;
 const useId = (prefix: string) => useMemo(() => `${prefix}${++uid}`, []);
@@ -179,8 +180,8 @@ export function Dial({ size, fraction, value, unit = 'MINS', label, glow = true,
     <svg width={size} height={size} viewBox="-30 -30 260 260" class="dial" style={{ flex: 'none', overflow: 'visible', touchAction: 'none', cursor: onMinutes ? (dragging ? 'grabbing' : 'grab') : undefined }} {...set}>
       <defs>
         <linearGradient id={`${id}r`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3A2E5E" />
-          <stop offset="1" stop-color="#2A2246" />
+          <stop offset="0" stop-color="var(--dial-a)" />
+          <stop offset="1" stop-color="var(--dial-b)" />
         </linearGradient>
         <radialGradient id={`${id}g`}>
           <stop offset=".66" stop-color="#9B88F6" stop-opacity=".45" />
@@ -189,9 +190,9 @@ export function Dial({ size, fraction, value, unit = 'MINS', label, glow = true,
       </defs>
       {glow && <circle class="br" cx="100" cy="100" r="128" fill={`url(#${id}g)`} pointer-events="none" />}
       <circle cx="100" cy="100" r="100" fill={`url(#${id}r)`} />
-      <circle cx="100" cy="100" r="70" fill="#0E0C14" />
-      {fraction > 0.001 && <circle cx="100" cy="100" r="85" fill="none" stroke="#9B88F6" stroke-width="26.8" stroke-linecap="round" stroke-dasharray={`${dash} 600`} transform="rotate(-90 100 100)" style={{ transition: dragging ? 'none' : 'stroke-dasharray .4s ease' }} />}
-      <path d={TICKS} stroke="#6E5BD0" stroke-opacity=".75" stroke-width="2" />
+      <circle cx="100" cy="100" r="70" fill="var(--dial-face)" />
+      {fraction > 0.001 && <circle cx="100" cy="100" r="85" fill="none" stroke="var(--dial-arc)" stroke-width="26.8" stroke-linecap="round" stroke-dasharray={`${dash} 600`} transform="rotate(-90 100 100)" style={{ transition: dragging ? 'none' : 'stroke-dasharray .4s ease' }} />}
+      <path d={TICKS} stroke="var(--dial-tick)" stroke-width="2" />
       {onMinutes && fraction > 0.04 && (
         <g transform={`translate(${(100 + 85 * Math.sin(a)).toFixed(2)} ${(100 - 85 * Math.cos(a)).toFixed(2)}) rotate(${((a * 180) / Math.PI).toFixed(1)})`}>
           <path d="M-5 0H5M1.5 -4L5.5 0L1.5 4" stroke="#5A47B8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
@@ -203,8 +204,8 @@ export function Dial({ size, fraction, value, unit = 'MINS', label, glow = true,
         <text x="100" y="158">30</text>
         <text x="48" y="105">45</text>
       </g>
-      <text x="100" y="114" text-anchor="middle" font-family="Orbit Serif Display, Georgia, serif" font-size="44" fill="#FFFFFF">{value}</text>
-      <text x="100" y="134" text-anchor="middle" font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif" font-size={unit.length > 5 ? 10.5 : 13} font-weight="500" letter-spacing="1" fill="#FFFFFF">{unit}</text>
+      <text x="100" y="114" text-anchor="middle" font-family="Orbit Serif Display, Georgia, serif" font-size="44" fill="var(--dial-text)">{value}</text>
+      <text x="100" y="134" text-anchor="middle" font-family="Segoe UI Variable Text, Segoe UI, system-ui, sans-serif" font-size={unit.length > 5 ? 10.5 : 13} font-weight="500" letter-spacing="1" fill="var(--dial-text)">{unit}</text>
     </svg>
   );
 }
@@ -224,7 +225,7 @@ export function dialMinutes(e: { clientX: number; clientY: number; currentTarget
   return Math.max(1, Math.min(60, m));
 }
 
-export function CheckMark({ size = 9, color = '#000000' }: { size?: number; color?: string }) {
+export function CheckMark({ size = 9, color = 'var(--on-ink)' }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M5 12l4 4 10-10" />
@@ -296,17 +297,24 @@ export const PASTELS: [number, number, number][] = [
 ];
 export const PASTEL_NAMES = ['Lavender', 'Lime', 'Cream', 'Rose', 'Periwinkle', 'Steel', 'Mint', 'Sky', 'Peach', 'Sage'];
 
+/** One of the pastels, or the colour someone picked themselves (CUSTOM_COLOR in types.ts). */
+export function rgbOf(color: number): [number, number, number] {
+  if (color >= CUSTOM_COLOR) return [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  return PASTELS[Math.max(0, Math.min(9, color | 0))] ?? PASTELS[0];
+}
+
+export const hexOf = (color: number) => `#${rgbOf(color).map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+
 export function pastel(index: number, alpha = 1): string {
-  const c = PASTELS[Math.max(0, Math.min(9, index | 0))] ?? PASTELS[0];
+  const c = rgbOf(index);
   return alpha >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
 
 /** The emoji in a pastel circle (EmojiBadge in Components.swift); dimmed once the task is done or skipped. */
 export function EmojiBadge({ emoji, color, size = 30, muted = false }: { emoji: string; color: number; size?: number; muted?: boolean }) {
-  const c = PASTELS[Math.max(0, Math.min(9, color | 0))] ?? PASTELS[0];
-  const k = muted ? 0.5 : 1;
+  const c = rgbOf(color);
   return (
-    <span class={`badge ${muted ? 'muted' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})` }}>
+    <span class={`badge ${muted ? 'muted' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: muted ? `color-mix(in srgb, rgb(${c.join(',')}) 50%, var(--mute))` : `rgb(${c.join(',')})` }}>
       <span>{emoji}</span>
     </span>
   );
@@ -332,10 +340,10 @@ export function FocusRing({ size, fraction, emoji, color, resting }: { size: num
         </radialGradient>
       </defs>
       {!resting && <circle class="br" cx="100" cy="100" r="128" fill={`url(#${id}g)`} />}
-      <circle cx="100" cy="100" r="85" fill="none" stroke="#33294F" stroke-width="30" />
+      <circle cx="100" cy="100" r="85" fill="none" stroke="var(--dial-ring)" stroke-width="30" />
       <circle cx="100" cy="100" r="70.5" fill={color} />
       <foreignObject x="40" y="40" width="120" height="120"><div class="femoji">{emoji}</div></foreignObject>
-      <circle cx="100" cy="100" r="85" fill="none" stroke="#9B88F6" stroke-width="30" stroke-linecap="round" stroke-dasharray={`${Math.max(0.1, done * 534.07).toFixed(1)} 600`} transform="rotate(-90 100 100)" style={{ transition: 'stroke-dasharray .5s linear' }} />
+      <circle cx="100" cy="100" r="85" fill="none" stroke="var(--dial-arc)" stroke-width="30" stroke-linecap="round" stroke-dasharray={`${Math.max(0.1, done * 534.07).toFixed(1)} 600`} transform="rotate(-90 100 100)" style={{ transition: 'stroke-dasharray .5s linear' }} />
       <g style={{ transform: `rotate(${(done * 360).toFixed(2)}deg)`, transformOrigin: '100px 100px', transition: 'transform .5s linear' }}>
         <path d="M95 15H105M101 11L105 15L101 19" stroke="#4B38A6" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </g>

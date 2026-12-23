@@ -3,6 +3,11 @@
 import { guessEmoji, guessMinutes } from './catalog';
 import { PRIORITY_RANK, timeOfDayFromMinute, type Priority, type TimeOfDay } from './types';
 
+export interface PlannedStep {
+  title: string;
+  minutes?: number;
+}
+
 export interface ParsedTask {
   key: string;
   title: string;
@@ -13,8 +18,9 @@ export interface ParsedTask {
   priority: Priority;
   dayOffset: number;
   include: boolean;
-  /** Tiny steps, when Gemini suggested some. */
-  steps?: string[];
+  /** Tiny steps, when Gemini suggested some, with how long each takes. */
+  steps?: PlannedStep[];
+  tags?: string[];
 }
 
 export type PlannerMode = 'organize' | 'prioritize' | 'planDay';

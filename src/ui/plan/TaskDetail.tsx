@@ -1,17 +1,18 @@
 // The task card (TaskDetailSheet in TaskSheets.swift): what it is, when it is, and what you can do with it.
 import { useEffect, useState } from 'preact/hooks';
 import { draftFromTask } from '../../model/draft';
-import { addDays, dateFromKey, dayKey, fullTitle, longDuration, repeatSentence, shortTitle, startOfWeek, timeString } from '../../model/day';
+import { addDays, dateFromKey, dayKey, duration, fullTitle, longDuration, repeatSentence, shortTitle, startOfWeek, timeString } from '../../model/day';
 import { store } from '../../model/store';
 import { newId, TIME_LABEL, type PlanTask, type Subtask } from '../../model/types';
 import { focus } from '../../focus';
-import { focusOn } from '../../shell';
+import { focusOn, startSteps } from '../../shell';
 import { Check, pastel } from '../art';
 import { BreakItDown } from '../GeminiSetup';
 import { IconCheck, IconDown, IconInbox, IconNot, IconPlan, IconRepeat, IconStart, IconUndo, TodIcon } from '../icons';
 import { Dialog, Menu, under, type At } from '../menu';
 import { Calendar, SheetHead, StepInput } from '../sheet';
 import { ui, useSubscribe, type DetailRequest } from '../state';
+import { Tag } from '../tags';
 import { finish } from './common';
 
 /** Points the timer at the task and opens the Focus screen, ready to start, like the iPhone does. */
@@ -84,6 +85,8 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
   const status = store.statusOf(task, key);
   const done = task.subtasks.filter((s) => store.isSubtaskDone(s.id, task, key)).length;
   const when = [TIME_LABEL[task.timeOfDay], task.startMinute !== undefined ? timeString(task.startMinute) : '', longDuration(task.minutes)].filter(Boolean).join(' · ');
+  const timed = task.subtasks.filter((s) => s.minutes && !store.isSubtaskDone(s.id, task, key));
+  const runSteps = () => (startSteps(task, key), ui.set({ screen: 'focus', detail: null }));
   const addStep = () => {
     const title = step.trim();
     if (!title) return;
@@ -115,6 +118,8 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
           <span><TodIcon tod={task.timeOfDay} size={14} />{when}</span>
           <hr />
           <span><IconRepeat size={14} />{repeatSentence(task.repeatDays)}</span>
+          {task.autoStart && <span><IconStart size={14} />Starts its own timer</span>}
+          {!!task.tags?.length && <span class="tagline">{task.tags.map((t) => <Tag key={t} name={t} />)}</span>}
         </div>
         <div class="acts2">
           <button class="act" aria-haspopup="menu" onClick={(e) => setLists(under(e))}><IconInbox size={16} />Move to list</button>
@@ -132,10 +137,12 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
                 <button key={s.id} class={`stepline ${on ? 'done' : ''}`} aria-pressed={on} onClick={() => store.toggleSubtask(s.id, task, key)}>
                   <Check state={on ? 'done' : undefined} />
                   <span>{s.title}</span>
+                  {s.minutes && <small>{duration(s.minutes)}</small>}
                 </button>
               );
             })}
             <StepInput value={step} placeholder="Add a tiny step" onInput={setStep} onAdd={addStep} />
+            {timed.length > 0 && <button class="act runsteps" onClick={runSteps}><IconStart size={16} />Time the steps · {duration(timed.reduce((n, s) => n + s.minutes!, 0))}</button>}
           </div>
         )}
         {!task.subtasks.length && <StepInput value={step} placeholder="Feeling stuck? Add a tiny first step" onInput={setStep} onAdd={addStep} />}

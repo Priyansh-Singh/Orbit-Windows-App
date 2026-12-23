@@ -13,6 +13,7 @@ use std::{
 };
 
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
@@ -38,6 +39,7 @@ const DATA_FILES: &[&str] = &[
     "sync-state.json",
     "device.json",
     "reminders-fired.json",
+    "calendars.json",
 ];
 
 fn data_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
@@ -201,10 +203,76 @@ fn open_link(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// A published calendar is text, and a big one is a few megabytes.
+const CALENDAR_LIMIT: u64 = 20 * 1024 * 1024;
+
+fn get_calendar(url: &str) -> Result<String, String> {
+    if !url.starts_with("https://") {
+        return Err("Calendar addresses start with https://".into());
+    }
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    let agent = ureq::Agent::config_builder()
+        .https_only(true)
+        .timeout_global(Some(Duration::from_secs(30)))
+        .tls_config(tls)
+        .build()
+        .new_agent();
+    agent
+        .get(url)
+        .header("User-Agent", "Orbit for Windows")
+        .header("Accept", "text/calendar, text/plain, */*")
+        .call()
+        .and_then(|mut r| r.body_mut().with_config().limit(CALENDAR_LIMIT).lossy_utf8(true).read_to_string())
+        // The address is a secret, so it stays out of the message.
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(code) => format!("status {code}"),
+            _ => "unreachable".into(),
+        })
+}
+
+/// Runs off the main thread, so a slow calendar never holds up the window.
+#[tauri::command(async)]
+fn fetch_calendar(url: String) -> Result<String, String> {
+    get_calendar(&url)
+}
+
 #[tauri::command]
 fn set_tray_tooltip(app: AppHandle, text: String) -> Result<(), String> {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         tray.set_tooltip(Some(text)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// The icons to choose from in Settings, by the name the page uses.
+fn app_icon(name: &str) -> Option<&'static [u8]> {
+    Some(match name {
+        "full-orbit" => include_bytes!("../../src/appicons/full-orbit.png"),
+        "spark" => include_bytes!("../../src/appicons/spark.png"),
+        "ember" => include_bytes!("../../src/appicons/ember.png"),
+        "moonrise" => include_bytes!("../../src/appicons/moonrise.png"),
+        "comet" => include_bytes!("../../src/appicons/comet.png"),
+        "nebula" => include_bytes!("../../src/appicons/nebula.png"),
+        "aurora" => include_bytes!("../../src/appicons/aurora.png"),
+        "supernova" => include_bytes!("../../src/appicons/supernova.png"),
+        "classic" => include_bytes!("../../src/appicons/classic.png"),
+        _ => return None,
+    })
+}
+
+/// Changes the icon of the window, and so of the taskbar, and of the tray.
+#[tauri::command]
+fn set_app_icon(app: AppHandle, name: String) -> Result<(), String> {
+    let bytes = app_icon(&name).ok_or_else(|| format!("Orbit has no icon called {name}"))?;
+    let icon = Image::from_bytes(bytes).map_err(|e| e.to_string())?;
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_icon(icon.clone()).map_err(|e| e.to_string())?;
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        tray.set_icon(Some(icon)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -529,7 +597,9 @@ pub fn run() {
             gemini_key_delete,
             device_name,
             open_link,
+            fetch_calendar,
             set_tray_tooltip,
+            set_app_icon,
             quit_app,
             set_close_to_tray,
             start_voice_typing,

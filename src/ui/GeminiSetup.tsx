@@ -43,7 +43,7 @@ export function GeminiConnect({ onDone, onCancel }: { onDone: () => void; onCanc
         <span class="hintline">In Google AI Studio, sign in and choose Create API key. It doesn't need a payment card. The key stays in Windows Credential Manager on this PC.</span>
       </label>
       <div class="hintline">
-        <b style={{ color: '#fff', fontWeight: 600 }}>What Google gets.</b> Orbit sends only the brain dump you ask it to plan, or the name, length and steps of a task you break down. On the free tier, Google can use what you send to improve its products, and people there may read it. Leave out anything private.
+        <b style={{ color: 'var(--fg)', fontWeight: 600 }}>What Google gets.</b> Orbit sends only the brain dump or photo you ask it to plan, with the names of your tags, or the name, length and steps of a task you break down. On the free tier, Google can use what you send to improve its products, and people there may read it. Leave out anything private.
       </div>
       {problem && <div class="error" role="alert">{problem}</div>}
       <div class="row">
@@ -74,7 +74,7 @@ export function BreakItDown({ title, minutes, steps, onAdd, onUndo }: { title: s
     setBusy(true);
     setProblem('');
     try {
-      const found = (await client.steps(title.trim(), minutes, steps.map((s) => s.title), mine.signal)).map((t) => ({ id: newId(), title: t }));
+      const found = (await client.steps(title.trim(), minutes, steps.map((s) => s.title), mine.signal)).map((t): Subtask => ({ id: newId(), ...t }));
       if (mine.signal.aborted) return;
       setAdded(new Set(found.map((s) => s.id)));
       add.current(found);

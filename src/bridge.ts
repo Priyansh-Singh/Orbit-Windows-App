@@ -92,6 +92,11 @@ export async function openWindow(kind: Exclude<WindowKind, 'main'>, params: Reco
   window.dispatchEvent(new CustomEvent('orbit-preview-window', { detail: { kind, query } }));
 }
 
+/** The icon in the title bar, the taskbar and the tray. The file on disk keeps its own. */
+export async function setAppIcon(name: string): Promise<void> {
+  if (isTauri) return invoke('set_app_icon', { name });
+}
+
 export async function showMain(): Promise<void> {
   if (isTauri) return invoke('show_main');
   window.focus();
@@ -176,6 +181,16 @@ export async function setTaskbarProgress(fraction: number | null, paused = false
 
 export async function setTrayTooltip(text: string): Promise<void> {
   if (isTauri) await invoke('set_tray_tooltip', { text }).catch(() => {});
+}
+
+// MARK: Calendars other apps publish
+
+/** The text at a calendar's address. Windows fetches it: a web page isn't allowed to read other sites. */
+export async function fetchCalendar(url: string): Promise<string> {
+  if (isTauri) return invoke<string>('fetch_calendar', { url });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  return res.text();
 }
 
 // MARK: Events between Orbit's windows
