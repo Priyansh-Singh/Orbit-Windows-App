@@ -57,6 +57,51 @@ export function routineLine(s: RoutineState): string {
   return `${s.done || s.skipped ? `${s.done} of ${s.total} done` : `${s.total} tasks`} · Next: ${s.next?.title ?? ''}`;
 }
 
+/** One part of a day, without what's finished. */
+export interface DayPart {
+  tod: TimeOfDay;
+  /** Its whole routine, for how far along it is, and the tasks of it that still show here. */
+  routine: PlanTask[];
+  routineHere: PlanTask[];
+  rest: PlanTask[];
+  /** How many tasks are still to do, folded ones included. */
+  left: number;
+}
+
+/** What's finished on a day, together at its end. A routine's finished tasks stay together. */
+export interface DoneToday {
+  routines: { tod: TimeOfDay; tasks: PlanTask[]; total: number }[];
+  tasks: PlanTask[];
+  done: number;
+  skipped: number;
+}
+
+/**
+ * Finished and skipped tasks move out of their part of the day into Done, so what's left is easy to see.
+ * `held` keeps a task where it is for a moment after it's ticked. The iPhone app does the same (Routines.day in Models.swift).
+ */
+export function splitDone(tasks: PlanTask[], status: (t: PlanTask) => TaskStatus | undefined, grouping: boolean, held: (t: PlanTask) => boolean = () => false): { parts: DayPart[]; done: DoneToday } {
+  const gone = (t: PlanTask) => !!status(t) && !held(t);
+  const done: DoneToday = { routines: [], tasks: [], done: 0, skipped: 0 };
+  const parts = TIMES_OF_DAY.map((tod): DayPart => {
+    const all = tasks.filter((t) => t.timeOfDay === tod);
+    const routine = grouping ? splitRoutine(all).routine : [];
+    const rest = all.filter((t) => !routine.includes(t));
+    const finished = routine.filter(gone);
+    if (finished.length) done.routines.push({ tod, tasks: finished, total: routine.length });
+    done.tasks.push(...rest.filter(gone));
+    return { tod, routine, routineHere: routine.filter((t) => !gone(t)), rest: rest.filter((t) => !gone(t)), left: all.filter((t) => !status(t)).length };
+  });
+  for (const t of tasks) if (gone(t)) done[status(t)!] += 1;
+  return { parts, done };
+}
+
+/** "DONE (4) · 1 SKIPPED" */
+export function doneTitle(d: { done: number; skipped: number }): string {
+  if (!d.done) return `Skipped (${d.skipped})`;
+  return `Done (${d.done})${d.skipped ? ` · ${d.skipped} skipped` : ''}`;
+}
+
 /** Which routines are open is remembered as a short list of words, like "morning,week". */
 export type RoutineSpot = TimeOfDay | 'week';
 export const isOpen = (list: string, spot: RoutineSpot) => list.split(',').includes(spot);

@@ -1,6 +1,7 @@
 // Routines and the milestone icons.
 import { describe, expect, it } from 'vitest';
-import { groupDay, isOpen, routineLine, routineState, splitRoutine, toggleOpen } from '../src/model/routines';
+import { doneDays } from '../src/model/doneItems';
+import { doneTitle, groupDay, isOpen, routineLine, routineState, splitDone, splitRoutine, toggleOpen } from '../src/model/routines';
 import { decodeAppData, MILESTONES, newId, reachedMilestone, type PlanTask, type TaskStatus, type TimeOfDay } from '../src/model/types';
 import { STREAK_ICONS } from '../src/ui/streakIcons';
 
@@ -38,6 +39,33 @@ describe('routines', () => {
     expect(line({ [a.id]: 'skipped' })).toBe('0 of 3 done · Next: Shower');
     expect(line({ [a.id]: 'done', [b.id]: 'done', [c.id]: 'done' })).toBe('All 3 done');
     expect(line({ [a.id]: 'done', [b.id]: 'skipped', [c.id]: 'done' })).toBe('2 done · 1 skipped');
+  });
+
+  it('moves what is finished to the end of the day', () => {
+    const [wake, shower, eat] = ['Wake up', 'Shower', 'Breakfast'].map((t) => task(t, 'morning', daily));
+    const [post, call, read] = [task('Post letter', 'morning'), task('Call mum', 'anytime'), task('Read', 'evening')];
+    const all = [call, wake, shower, eat, post, read];
+    const names = (list: PlanTask[]) => list.map((t) => t.title);
+    const look = (status: Record<string, TaskStatus>, grouping = true, held: string[] = []) => {
+      const { parts, done } = splitDone(all, (t) => status[t.id], grouping, (t) => held.includes(t.id));
+      return { here: parts.map((p) => [...names(p.routineHere), ...names(p.rest)]), left: parts.map((p) => p.left), routines: done.routines.map((r) => [r.tod, names(r.tasks), r.total]), done: names(done.tasks), title: done.done + done.skipped ? doneTitle(done) : '' };
+    };
+    expect(look({})).toEqual({ here: [['Call mum'], ['Wake up', 'Shower', 'Breakfast', 'Post letter'], [], ['Read']], left: [1, 4, 0, 1], routines: [], done: [], title: '' });
+    // Part of a routine: the rest of it stays, and still counts all of it.
+    const some = { [wake.id]: 'done', [post.id]: 'done', [read.id]: 'skipped' } as Record<string, TaskStatus>;
+    expect(look(some)).toEqual({ here: [['Call mum'], ['Shower', 'Breakfast'], [], []], left: [1, 2, 0, 0], routines: [['morning', ['Wake up'], 3]], done: ['Post letter', 'Read'], title: 'Done (2) · 1 skipped' });
+    // Just ticked: it hasn't moved, but it no longer counts as left.
+    expect(look(some, true, [post.id])).toMatchObject({ here: [['Call mum'], ['Shower', 'Breakfast', 'Post letter'], [], []], left: [1, 2, 0, 0], done: ['Read'], title: 'Done (1) · 1 skipped' });
+    expect(look(some, false)).toMatchObject({ routines: [], done: ['Wake up', 'Post letter', 'Read'] });
+    expect(look({ [read.id]: 'skipped' }).title).toBe('Skipped (1)');
+  });
+
+  it('sorts finished to-dos by the day they were finished', () => {
+    const item = (title: string, doneAt?: string, done = true) => ({ id: newId(), title, emoji: '✨', priority: 'none' as const, done, doneAt, createdAt: '2026-12-01T00:00:00.000Z' });
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+    const days = doneDays([item('a', at(20, 9)), item('open', undefined, false), item('b', at(22, 8)), item('c', at(22, 23)), item('old')]);
+    expect(days.map((d) => [d.key, d.items.map((i) => i.title)])).toEqual([['2026-12-22', ['c', 'b']], ['2026-12-20', ['a']], ['', ['old']]]);
+    expect(days[2].title).toBe('Earlier');
   });
 
   it('remembers which ones are open', () => {

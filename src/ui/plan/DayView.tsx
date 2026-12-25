@@ -1,11 +1,12 @@
 // One day, in time-of-day sections, laid out like the iPhone's Plan tab (DayView.swift):
 // a pill per section that folds it away, plain task cards, and a dashed slot to add one.
 import { useState } from 'preact/hooks';
+import { useSettling, type Settling } from '../settle';
 import { addDays, dayKey, duration, isToday, sameDay, startOfWeek, timeString, weekdayShort } from '../../model/day';
-import { isOpen, routineLine, routineState, ROUTINE_TITLE, splitRoutine, toggleOpen } from '../../model/routines';
+import { doneTitle, isOpen, routineLine, routineState, ROUTINE_TITLE, splitDone, toggleOpen, type DayPart, type DoneToday } from '../../model/routines';
 import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
-import { TIME_LABEL, TIMES_OF_DAY, type PlanTask, type TimeOfDay } from '../../model/types';
+import { TIME_LABEL, type PlanTask, type TimeOfDay } from '../../model/types';
 import { calendars } from '../../calendars';
 import { focus } from '../../focus';
 import type { DayEvent } from '../../model/calendar';
@@ -40,7 +41,15 @@ function meta(task: PlanTask, key: string, focusing: boolean): string {
 
 let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
-function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; upNext: boolean }) {
+function TaskCard({ task, dateKey, upNext = false, finished = false, motion = '' }: {
+  task: PlanTask;
+  dateKey: string;
+  upNext?: boolean;
+  /** It's in the Done section, where nothing is dragged or sorted. */
+  finished?: boolean;
+  /** 'going' while it leaves its place, 'arrived' when it has just come to Done. */
+  motion?: string;
+}) {
   const status = store.statusOf(task, dateKey);
   const just = !!store.justDone && store.justDone.id === task.id && store.justDone.key === dateKey && Date.now() - store.justDone.at < 1500;
   const focusing = focus.taskId === task.id && focus.taskKey === dateKey && (focus.phase === 'running' || focus.phase === 'paused');
@@ -58,9 +67,9 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
   };
   return (
     <>
-      <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`} data-task={task.id} onPointerDown={(e) => grab(e, task, dateKey)}
+      <div class={`task ${status ?? ''} ${upNext && !status ? 'now' : ''} ${motion}`} role="group" aria-label={`${task.title}${status ? `, ${status}` : ''}`} data-task={task.id} onPointerDown={(e) => finished || grab(e, task, dateKey)}
         onKeyDown={(e) => {
-          if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+          if (finished || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
           e.preventDefault();
           nudge(task, dateKey, e.currentTarget, e.key === 'ArrowUp' ? -1 : 1);
         }}
@@ -95,14 +104,13 @@ function TaskCard({ task, dateKey, upNext }: { task: PlanTask; dateKey: string; 
 }
 
 /** The repeating tasks of one part of the day, folded into a single card until you open it. */
-function Routine({ tod, tasks, dateKey, upNext }: { tod: TimeOfDay; tasks: PlanTask[]; dateKey: string; upNext?: string }) {
+function Routine({ part, dateKey, upNext, settling }: { part: DayPart; dateKey: string; upNext?: string; settling: Settling }) {
+  const { tod, routine } = part;
   const list = store.settings.openRoutines;
   const open = isOpen(list, tod);
-  const s = routineState(tasks, (t) => store.statusOf(t, dateKey), upNext);
-  const shown = store.settings.showCompleted ? tasks : tasks.filter((t) => !store.statusOf(t, dateKey));
-  if (!shown.length) return null;
-  const left = tasks.filter((t) => !store.statusOf(t, dateKey));
-  const now = !!upNext && tasks.some((t) => t.id === upNext);
+  const s = routineState(routine, (t) => store.statusOf(t, dateKey), upNext);
+  const left = routine.filter((t) => !store.statusOf(t, dateKey));
+  const now = !!upNext && routine.some((t) => t.id === upNext);
   return (
     <div class={`routine ${open ? 'open' : ''}`}>
       <button class={`task rcard ${s.finished ? 'done' : ''} ${now ? 'now' : ''}`} aria-expanded={open} aria-label={`${ROUTINE_TITLE[tod]}, ${routineLine(s)}`}
@@ -117,32 +125,71 @@ function Routine({ tod, tasks, dateKey, upNext }: { tod: TimeOfDay; tasks: PlanT
         )}
         <span class="chev"><IconDown size={13} /></span>
       </button>
-      {open && <div class="rlist">{shown.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} upNext={t.id === upNext} />)}</div>}
+      {open && <div class="rlist">{part.routineHere.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} upNext={t.id === upNext} motion={settling.motion(t.id)} />)}</div>}
     </div>
   );
 }
 
-function Section({ tod, all, visible, events, date, upNext }: { tod: TimeOfDay; all: PlanTask[]; visible: PlanTask[]; events: DayEvent[]; date: Date; upNext?: string }) {
+function Section({ part, events, date, upNext, settling }: { part: DayPart; events: DayEvent[]; date: Date; upNext?: string; settling: Settling }) {
   const [open, setOpen] = useState(true);
   const key = dayKey(date);
-  // While searching, matching tasks are never hidden inside a routine.
-  const routine = store.settings.groupRoutines && !ui.search.trim() ? splitRoutine(all).routine : [];
-  const rest = visible.filter((t) => !routine.includes(t));
+  const { tod } = part;
   return (
     <section class="section" aria-label={TIME_LABEL[tod]} data-tod={tod} data-day={key}>
       <button class={`pill tod-${tod} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <TodIcon tod={tod} size={12} />
-        {TIME_LABEL[tod].toUpperCase()}{all.length ? ` (${all.length})` : ''}
+        {TIME_LABEL[tod].toUpperCase()}{part.left ? ` (${part.left})` : ''}
         <span class="chev"><IconDown size={11} /></span>
       </button>
       {open && (
         <>
-          {routine.length > 0 && <Routine tod={tod} tasks={routine} dateKey={key} upNext={upNext} />}
-          {mix(rest, events, (t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} />, (e) => <EventCard key={e.event.id} event={e} dateKey={key} />)}
+          {part.routineHere.length > 0 && <Routine part={part} dateKey={key} upNext={upNext} settling={settling} />}
+          {mix(part.rest, events, (t) => <TaskCard key={t.id} task={t} dateKey={key} upNext={t.id === upNext} motion={settling.motion(t.id)} />, (e) => <EventCard key={e.event.id} event={e} dateKey={key} />)}
           <button class="slot" onClick={() => ui.set({ quick: draftForDay(key, tod) })}>
             <span>{TOD_PLACEHOLDER[tod]}</span>
             <span class="plus"><IconPlus size={11} /></span>
           </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The part of a routine that's finished, as one card. */
+function DoneRoutine({ tod, tasks, total, dateKey, settling }: { tod: TimeOfDay; tasks: PlanTask[]; total: number; dateKey: string; settling: Settling }) {
+  const [open, setOpen] = useState(false);
+  const s = routineState(tasks, (t) => store.statusOf(t, dateKey));
+  const line = tasks.length === total || s.skipped ? routineLine(s) : `${s.done} of ${total} done`;
+  return (
+    <div class={`routine ${open ? 'open' : ''}`}>
+      <button class="task rcard done" aria-expanded={open} aria-label={`${ROUTINE_TITLE[tod]}, ${line}`} onClick={() => setOpen(!open)}>
+        <span class={`rring tod-${tod}`} style={{ '--done': `${(tasks.length / total) * 100}%` }}><span><IconCheck size={13} /></span></span>
+        <span class="tt">
+          <b>{ROUTINE_TITLE[tod]}</b>
+          <small>{line}</small>
+        </span>
+        <span class="chev"><IconDown size={13} /></span>
+      </button>
+      {open && <div class="rlist">{tasks.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} finished motion={settling.motion(t.id)} />)}</div>}
+    </div>
+  );
+}
+
+/** What's finished on this day, out of the way of what isn't. */
+function Done({ done, dateKey, settling }: { done: DoneToday; dateKey: string; settling: Settling }) {
+  const [open, setOpen] = useState(true);
+  if (!done.done && !done.skipped) return null;
+  return (
+    <section class="section donesec" aria-label="Done">
+      <button class={`pill donepill ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <IconCheck size={12} />
+        {doneTitle(done).toUpperCase()}
+        <span class="chev"><IconDown size={11} /></span>
+      </button>
+      {open && (
+        <>
+          {done.routines.map((r) => <DoneRoutine key={r.tod} {...r} dateKey={dateKey} settling={settling} />)}
+          {done.tasks.map((t) => <TaskCard key={t.id} task={t} dateKey={dateKey} finished motion={settling.motion(t.id)} />)}
         </>
       )}
     </section>
@@ -203,6 +250,9 @@ export function DayView({ date }: { date: Date }) {
   const key = dayKey(date);
   const events = eventsFor(date, ui.search);
   const all = store.tasksOn(date).filter((t) => matches(t, ui.search));
+  const settling = useSettling(key, all.filter((t) => store.statusOf(t, key)).map((t) => t.id));
+  // While searching, matching tasks are never hidden inside a routine.
+  const { parts, done } = splitDone(all, (t) => store.statusOf(t, key), store.settings.groupRoutines && !ui.search.trim(), (t) => settling.held(t.id));
   const p = store.dayProgress(date);
   const upNext = isToday(date) ? store.upNextId(date) : undefined;
   const fraction = p.total ? (p.done + p.skipped) / p.total : 0;
@@ -222,11 +272,8 @@ export function DayView({ date }: { date: Date }) {
         <div class="empty"><div class="serif">Nothing matches</div></div>
       ) : (
         <div class="sections">
-          {TIMES_OF_DAY.map((tod) => {
-            const inSection = all.filter((t) => t.timeOfDay === tod);
-            const visible = store.settings.showCompleted ? inSection : inSection.filter((t) => !store.statusOf(t, key));
-            return <Section key={`${key}-${tod}`} tod={tod} all={inSection} visible={visible} events={events.filter((e) => e.timeOfDay === tod)} date={date} upNext={upNext} />;
-          })}
+          {parts.map((part) => <Section key={`${key}-${part.tod}`} part={part} events={events.filter((e) => e.timeOfDay === part.tod)} date={date} upNext={upNext} settling={settling} />)}
+          {store.settings.showCompleted && <Done key={`${key}-done`} done={done} dateKey={key} settling={settling} />}
         </div>
       )}
     </div>
