@@ -171,7 +171,8 @@ export function WeekView({ date }: { date: Date }) {
           <div class="lbl">Anytime</div>
           {days.map((d, i) => {
             const key = dayKey(d);
-            const any = perDay[i].filter((t) => t.startMinute === undefined);
+            const settled = (t: PlanTask) => Number(!!store.statusOf(t, key));
+            const any = perDay[i].filter((t) => t.startMinute === undefined).sort((a, b) => settled(a) - settled(b));
             return (
               <div key={key} data-any={key} onDblClick={() => ui.set({ quick: draftForDay(key) })}>
                 {events[i].filter((e) => e.allDay).map((e) => <EventBlock key={e.event.id} event={e} dateKey={key} />)}

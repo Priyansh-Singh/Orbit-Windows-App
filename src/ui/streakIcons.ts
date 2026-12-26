@@ -1,6 +1,9 @@
 // The eight milestone icons. Each one is a plain function of time, drawn in a box from -BOX to BOX:
 //   draw(c, t, a, px)   t = seconds, a = seconds since it was unlocked, px = one screen pixel in box units.
 // Nothing is kept between frames. The iPhone app draws the same maths (StreakIcons.swift).
+//
+// At night the icons are made of light: every glow adds to what's behind it. On a white page there's nothing left to add,
+// so by day they're painted in deeper colours instead. `ink(night, day)` picks the colour for the page that's showing.
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -28,6 +31,9 @@ const noise = (x: number, k = 0) => {
   return mix(hash(i, k), hash(i + 1, k), f * f * (3 - 2 * f));
 };
 const small = (px: number) => px > 0.03;
+/** Set by paintIcon for the picture it's drawing. */
+let day = false;
+const ink = <T>(night: T, byDay: T): T => (day ? byDay : night);
 
 // Soft round light, cached per colour.
 const dots: Record<string, HTMLCanvasElement> = {};
@@ -77,7 +83,7 @@ function smooth(c: Ctx, p: Pt[], start = true) {
   c.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
 }
 const add = (c: Ctx) => {
-  c.globalCompositeOperation = 'lighter';
+  c.globalCompositeOperation = day ? 'source-over' : 'lighter';
 };
 const over = (c: Ctx) => {
   c.globalCompositeOperation = 'source-over';
@@ -101,7 +107,7 @@ function spark(c: Ctx, t: number, a: number, px: number) {
     beat = pow(0.5 + 0.5 * sin(t * 2.4), 4),
     burst = 1 - ss(0, 1.1, a);
   add(c);
-  dot(c, 0, 0, 1.35 + burst, '132,108,255', (0.42 + 0.22 * beat + burst * 0.6) * min(1, e));
+  dot(c, 0, 0, 1.35 + burst, '132,108,255', (0.42 + 0.22 * beat + burst * 0.6) * min(1, e) * ink(1, 0.8));
   const n = small(px) ? 12 : 20;
   c.lineCap = 'round';
   for (let i = 0; i < n * (1 + burst); i++) {
@@ -116,7 +122,7 @@ function spark(c: Ctx, t: number, a: number, px: number) {
     const x = cos(an),
       y = sin(an),
       tail = 0.34 * (1 - p) + 0.05;
-    c.strokeStyle = `rgba(${hash(id, 5) > 0.45 ? '205,192,255' : '255,240,214'},${f})`;
+    c.strokeStyle = `rgba(${hash(id, 5) > 0.45 ? ink('205,192,255', '122,96,236') : ink('255,240,214', '246,160,40')},${f})`;
     c.lineWidth = max(0.022, px * 1.1);
     c.beginPath();
     c.moveTo(x * (r - tail), y * (r - tail));
@@ -148,12 +154,12 @@ function spark(c: Ctx, t: number, a: number, px: number) {
         c.fill();
       }
   };
-  arms(0.62, 0.2, PI / 4, ['#a48ffb', '#6a50dc', '#8f78f5', '#4a36b0']);
-  arms(1.2, 0.3, 0, ['#f1ecff', '#9d86f8', '#d4caff', '#6a4fe0']);
+  arms(0.62, 0.2, PI / 4, ink(['#a48ffb', '#6a50dc', '#8f78f5', '#4a36b0'], ['#7a5df0', '#452ab4', '#6a4ce6', '#301c84']));
+  arms(1.2, 0.3, 0, ink(['#f1ecff', '#9d86f8', '#d4caff', '#6a4fe0'], ['#b3a0ff', '#5636d2', '#7f62f6', '#35209a']));
   c.restore();
   add(c);
   dot(c, 0, 0, (0.2 + 0.06 * beat + 0.5 * burst) * e, '255,255,255', 0.8 + 0.2 * flick);
-  dot(c, 0, 0, 0.6 * e, '170,150,255', 0.3 + 0.3 * beat + burst);
+  dot(c, 0, 0, 0.6 * e, ink('170,150,255', '255,255,255'), (0.3 + 0.3 * beat) * ink(1, 0.5) + burst);
   over(c);
 }
 
@@ -225,8 +231,8 @@ function ember(c: Ctx, t: number, a: number, px: number) {
     surge = 0.9 + 0.2 * noise(t * 1.6, 4),
     Y = 0.72;
   add(c);
-  dot(c, 0, 0.15, 1.5, '255,92,40', (0.3 + 0.15 * noise(t * 5, 2)) * heat);
-  dot(c, 0, 0.6, 1.1, '255,60,60', 0.4 * heat);
+  dot(c, 0, 0.15, 1.5, ink('255,92,40', '255,132,70'), (0.3 + 0.15 * noise(t * 5, 2)) * heat);
+  dot(c, 0, 0.6, 1.1, ink('255,60,60', '255,110,80'), 0.4 * heat);
   over(c);
   if (e > 0.01) {
     const H = e * surge,
@@ -286,7 +292,7 @@ function ember(c: Ctx, t: number, a: number, px: number) {
       y = 0.45 - p * 1.85;
     const f = min(1, p * 5) * (1 - p) * e;
     dot(c, x, y, 0.13, '255,120,40', 0.6 * f);
-    dot(c, x, y, max(0.05, px * 2), '255,226,160', 1.2 * f);
+    dot(c, x, y, max(0.05, px * 2), ink('255,226,160', '240,84,20'), 1.2 * f);
   }
   over(c);
 }
@@ -311,7 +317,7 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
     ph = 0.5 + 0.34 * sin(t * 0.5 - 0.3);
   const full = 1 - abs(ph - 0.5) / 0.5;
   add(c);
-  dot(c, 0, my, 1.55, '120,152,255', (0.32 + 0.28 * full) * e);
+  dot(c, 0, my, 1.55, '120,152,255', (0.32 + 0.28 * full) * e * ink(1, 0.75));
   over(c);
   twinkles(
     c,
@@ -329,7 +335,7 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
           [1.26, 0.12, 0.07],
           [-0.72, -1.24, 0.07],
         ],
-    '214,226,255',
+    ink('214,226,255', '96,124,222'),
     e,
   );
   c.save();
@@ -338,7 +344,7 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
   c.clip();
   c.translate(0, my);
   c.rotate(-0.42);
-  c.fillStyle = rad(c, 0.1, 0.1, 0.1, R, [0, '#0d1126'], [0.86, '#141a36'], [1, '#2c3768']);
+  c.fillStyle = rad(c, 0.1, 0.1, 0.1, R, [0, ink('#0d1126', '#5470cf')], [0.86, ink('#141a36', '#4661c2')], [1, ink('#2c3768', '#3650ae')]);
   c.beginPath();
   c.arc(0, 0, R, 0, TAU);
   c.fill();
@@ -353,18 +359,18 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
   c.restore();
   c.save();
   c.clip();
-  c.fillStyle = rad(c, -0.2, -0.3, 0.05, 1.5, [0, '#ffffff'], [0.35, '#eaf0ff'], [0.7, '#b9c8f4'], [1, '#7f93dc']);
+  c.fillStyle = rad(c, -0.2, -0.3, 0.05, 1.5, [0, '#ffffff'], [0.35, ink('#eaf0ff', '#fffaf0')], [0.7, ink('#b9c8f4', '#ffe9b8')], [1, ink('#7f93dc', '#f6c667')]);
   c.fillRect(-1, -1, 2, 2);
   CRATERS.forEach(([x, y, r]) => {
-    c.fillStyle = 'rgba(112,132,200,.42)';
+    c.fillStyle = ink('rgba(112,132,200,.42)', 'rgba(222,160,70,.42)');
     c.beginPath();
     c.arc(x, y, r, 0, TAU);
     c.fill();
-    c.fillStyle = 'rgba(214,224,255,.75)';
+    c.fillStyle = ink('rgba(214,224,255,.75)', 'rgba(255,246,222,.8)');
     c.beginPath();
     c.arc(x + r * 0.16, y + r * 0.18, r * 0.84, 0, TAU);
     c.fill();
-    c.fillStyle = 'rgba(150,168,226,.45)';
+    c.fillStyle = ink('rgba(150,168,226,.45)', 'rgba(244,204,130,.45)');
     c.beginPath();
     c.arc(x + r * 0.05, y + r * 0.05, r * 0.68, 0, TAU);
     c.fill();
@@ -385,10 +391,10 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
       0,
       x + w,
       0,
-      [0, 'rgba(30,38,84,0)'],
-      [0.3, `rgba(36,45,98,${0.9 * f})`],
-      [0.7, `rgba(36,45,98,${0.9 * f})`],
-      [1, 'rgba(30,38,84,0)'],
+      [0, ink('rgba(30,38,84,0)', 'rgba(168,188,248,0)')],
+      [0.3, `rgba(${ink('36,45,98', '168,188,248')},${0.9 * f})`],
+      [0.7, `rgba(${ink('36,45,98', '168,188,248')},${0.9 * f})`],
+      [1, ink('rgba(30,38,84,0)', 'rgba(168,188,248,0)')],
     );
     c.beginPath();
     c.ellipse(x, y, w, 0.055, 0, 0, TAU);
@@ -413,7 +419,7 @@ function moonrise(c: Ctx, t: number, a: number, px: number) {
       W = (0.98 - 0.72 * v) * (0.82 + 0.18 * wob) * e,
       x = sin(t * 1.1 + j * 2.3) * 0.07;
     c.lineWidth = max(mix(0.045, 0.075, v), px);
-    c.strokeStyle = `rgba(${j % 2 ? '176,196,255' : '236,242,255'},${mix(0.95, 0.4, v) * (0.75 + 0.25 * wob)})`;
+    c.strokeStyle = `rgba(${j % 2 ? ink('176,196,255', '120,150,244') : ink('236,242,255', '70,100,206')},${mix(0.95, 0.4, v) * (0.75 + 0.25 * wob)})`;
     const gap = 0.12 + 0.09 * sin(t * 1.4 + j * 3.1),
       cut = (hash(j, 3) - 0.5) * 0.9 * W;
     c.beginPath();
@@ -442,7 +448,7 @@ function comet(c: Ctx, t: number, a: number, px: number) {
       x = mix(-1.4, 1.5, p),
       y = (hash(i, 3) - 0.5) * 2.1,
       r = sqrt(x * x + y * y);
-    c.strokeStyle = `rgba(170,215,255,${0.5 * ss(1.5, 0.9, r) * e})`;
+    c.strokeStyle = `rgba(${ink('170,215,255', '60,150,214')},${0.5 * ss(1.5, 0.9, r) * e})`;
     c.lineWidth = max(0.014, px * 0.8);
     c.beginPath();
     c.moveTo(x, y);
@@ -451,8 +457,8 @@ function comet(c: Ctx, t: number, a: number, px: number) {
   }
   c.translate(mix(2.6, -0.82, e) + sin(t * 13) * 0.008 * v, sin(t * 1.7) * 0.03);
   const L = 2.25 * e;
-  dot(c, 0.25, 0, 1.15, '60,190,235', 0.5);
-  dot(c, 0.9, 0, 0.95, '70,110,255', 0.28);
+  dot(c, 0.25, 0, 1.15, '60,190,235', ink(0.5, 0.34));
+  dot(c, 0.9, 0, 0.95, '70,110,255', ink(0.28, 0.16));
   // Dust tail, broad and curling; then the ion tail, straight and thin. Every edge is held inside the ball's own width (0.37) and narrows from there.
   const hold = (y: number, u: number) => {
     const l = 0.345 * (1 - 0.28 * u);
@@ -478,10 +484,10 @@ function comet(c: Ctx, t: number, a: number, px: number) {
     c.fill();
   };
   if (L > 0.05) {
-    T(0.0, 0.4, 0.14, 5, 0, [0, 'rgba(38,170,196,.75)'], [0.5, 'rgba(38,120,220,.35)'], [1, 'rgba(80,60,220,0)']);
-    T(0.16, 0.17, 0.12, 6, 2, [0, 'rgba(80,235,225,.8)'], [0.6, 'rgba(50,170,220,.3)'], [1, 'rgba(40,120,220,0)']);
-    T(-0.17, 0.14, -0.08, 7, 4, [0, 'rgba(120,170,255,.8)'], [0.6, 'rgba(120,110,255,.4)'], [1, 'rgba(140,90,255,0)']);
-    T(-0.03, 0.2, 0.02, 8, 1, [0, 'rgba(225,255,255,.95)'], [0.45, 'rgba(120,230,255,.5)'], [1, 'rgba(110,150,255,0)']);
+    T(0.0, 0.4, 0.14, 5, 0, ...ink<Stop[]>([[0, 'rgba(38,170,196,.75)'], [0.5, 'rgba(38,120,220,.35)'], [1, 'rgba(80,60,220,0)']], [[0, 'rgba(16,140,196,.85)'], [0.5, 'rgba(44,104,224,.55)'], [1, 'rgba(92,70,230,0)']]));
+    T(0.16, 0.17, 0.12, 6, 2, ...ink<Stop[]>([[0, 'rgba(80,235,225,.8)'], [0.6, 'rgba(50,170,220,.3)'], [1, 'rgba(40,120,220,0)']], [[0, 'rgba(20,190,206,.9)'], [0.6, 'rgba(24,150,216,.5)'], [1, 'rgba(40,120,220,0)']]));
+    T(-0.17, 0.14, -0.08, 7, 4, ...ink<Stop[]>([[0, 'rgba(120,170,255,.8)'], [0.6, 'rgba(120,110,255,.4)'], [1, 'rgba(140,90,255,0)']], [[0, 'rgba(66,120,240,.85)'], [0.6, 'rgba(100,84,240,.55)'], [1, 'rgba(140,90,255,0)']]));
+    T(-0.03, 0.2, 0.02, 8, 1, ...ink<Stop[]>([[0, 'rgba(225,255,255,.95)'], [0.45, 'rgba(120,230,255,.5)'], [1, 'rgba(110,150,255,0)']], [[0, 'rgba(214,248,255,.95)'], [0.45, 'rgba(110,214,246,.7)'], [1, 'rgba(110,150,255,0)']]));
   }
   const n = small(px) ? 8 : 26;
   for (let i = 0; i < n; i++) {
@@ -489,7 +495,7 @@ function comet(c: Ctx, t: number, a: number, px: number) {
       x = 0.2 + p * 2.0,
       y = (hash(i, 3) - 0.5) * 0.58 * (1 - 0.25 * p),
       f = (1 - p) * min(1, p * 6) * e;
-    c.strokeStyle = `rgba(${hash(i, 4) > 0.5 ? '235,255,255' : '150,235,255'},${f})`;
+    c.strokeStyle = `rgba(${hash(i, 4) > 0.5 ? ink('235,255,255', '255,255,255') : ink('150,235,255', '18,120,196')},${f})`;
     c.lineWidth = max(0.026 * (1.2 - p), px);
     c.beginPath();
     c.moveTo(x, y);
@@ -500,7 +506,7 @@ function comet(c: Ctx, t: number, a: number, px: number) {
   for (let i = 0; i < 3; i++) {
     const r = 0.47 + i * 0.1 + 0.025 * sin(t * 6 + i),
       s = 1.15 - i * 0.18;
-    c.strokeStyle = `rgba(${i ? '110,215,255' : '225,255,255'},${(0.75 - i * 0.24) * (0.75 + 0.25 * surge)})`;
+    c.strokeStyle = `rgba(${i ? ink('110,215,255', '66,176,232') : ink('225,255,255', '26,140,208')},${(0.75 - i * 0.24) * (0.75 + 0.25 * surge)})`;
     c.lineWidth = max(0.04 - i * 0.01, px * 0.8);
     c.beginPath();
     c.arc(0.04, 0, r, PI - s, PI + s);
@@ -528,7 +534,7 @@ function comet(c: Ctx, t: number, a: number, px: number) {
   }
   c.restore();
   add(c);
-  dot(c, -0.2, 0, 0.5, '190,250,255', 0.22 + 0.4 * surge);
+  dot(c, -0.2, 0, 0.5, ink('190,250,255', '255,255,255'), (0.22 + 0.4 * surge) * ink(1, 0.6));
   over(c);
   c.restore();
 }
@@ -547,15 +553,15 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
   c.rotate(-0.5 + 0.05 * sin(t * 0.4));
   c.scale(breathe, breathe);
   add(c);
-  dot(c, 0, 0, 1.5, '150,60,220', 0.3 * e);
+  dot(c, 0, 0, 1.5, ink('150,60,220', '214,110,232'), 0.3 * e);
   const puffs = lo ? 26 : 60,
-    tone = ['110,190,255', '128,110,255', '205,80,235', '255,84,160', '255,120,120'];
+    tone = ink(['110,190,255', '128,110,255', '205,80,235', '255,84,160', '255,120,120'], ['74,140,255', '112,84,246', '196,60,224', '244,62,150', '255,112,130']);
   for (let i = 0; i < puffs; i++) {
     const p = fr(t * (0.05 + 0.04 * hash(i, 1)) + hash(i, 2)),
       q = (hash(i, 3) - 0.5) * 1.8,
       [x, y] = wing(i % 2 ? 1 : -1, q, p * e, t);
     const k = min(4, floor(p * 3.6 + abs(q) * 1.4));
-    dot(c, x, y, 0.16 + 0.3 * p, tone[k], 0.55 * min(1, p * 5) * ss(1, 0.6, p));
+    dot(c, x, y, 0.16 + 0.3 * p, tone[k], ink(0.55, 0.62) * min(1, p * 5) * ss(1, 0.6, p));
   }
   c.lineCap = 'round';
   const N = lo ? 7 : 17;
@@ -566,10 +572,10 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
       0,
       0.05,
       1.4 * max(0.1, e),
-      [0, 'rgba(235,245,255,.95)'],
-      [0.22, 'rgba(140,200,255,.7)'],
-      [0.55, 'rgba(214,110,255,.62)'],
-      [0.84, 'rgba(255,90,165,.5)'],
+      [0, ink('rgba(235,245,255,.95)', 'rgba(70,96,230,.95)')],
+      [0.22, ink('rgba(140,200,255,.7)', 'rgba(96,70,228,.85)')],
+      [0.55, ink('rgba(214,110,255,.62)', 'rgba(168,38,206,.8)')],
+      [0.84, ink('rgba(255,90,165,.5)', 'rgba(222,34,126,.7)')],
       [1, 'rgba(255,90,140,0)'],
     );
     for (let i = 0; i < N; i++) {
@@ -589,7 +595,7 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
       const p = fr(t * (0.12 + 0.1 * hash(i, 5)) + hash(i, 6)),
         [x, y] = wing(s, (hash(i, 7) - 0.5) * 1.9, p * e, t);
       c.globalAlpha = 1;
-      dot(c, x, y, max(0.055, px * 2), '255,235,250', 1.1 * min(1, p * 6) * (1 - p));
+      dot(c, x, y, max(0.055, px * 2), ink('255,235,250', '255,255,255'), 1.1 * min(1, p * 6) * (1 - p));
     }
   }
   c.globalAlpha = 1;
@@ -601,11 +607,12 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
       id = i + floor(q) * 11,
       [x, y] = wing(i % 2 ? 1 : -1, (hash(id, 3) - 0.5) * 1.5, 0.35 + 0.5 * hash(id, 4), t);
     const f = ss(0, 0.12, p) * ss(1, 0.45, p) * e;
+    if (day) dot(c, x, y, 0.2, '120,30,190', 0.8 * f);
     c.fillStyle = `rgba(255,255,255,${f})`;
     star4(c, x, y, (0.07 + 0.09 * hash(id, 5)) * (0.5 + f * 0.5) * (lo ? 1.4 : 1), 0.16, 0.5);
-    dot(c, x, y, 0.2, '200,190,255', 0.7 * f);
+    if (!day) dot(c, x, y, 0.2, '200,190,255', 0.7 * f);
     if (p < 0.5) {
-      c.strokeStyle = `rgba(220,210,255,${(0.5 - p) * 1.3 * e})`;
+      c.strokeStyle = `rgba(${ink('220,210,255', '150,60,210')},${(0.5 - p) * 1.3 * e})`;
       c.lineWidth = max(0.012, px * 0.7);
       c.beginPath();
       c.arc(x, y, p * 0.5, 0, TAU);
@@ -621,7 +628,7 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
   c.stroke();
   add(c);
   c.lineWidth = max(0.022, px);
-  c.strokeStyle = 'rgba(255,176,130,.85)';
+  c.strokeStyle = ink('rgba(255,176,130,.85)', 'rgba(255,150,70,.95)');
   c.beginPath();
   c.ellipse(0, 0, 0.155, 0.39 * e, 0, 0, TAU);
   c.stroke();
@@ -631,7 +638,7 @@ function nebula(c: Ctx, t: number, a: number, px: number) {
   }
   c.rotate(0.5);
   const pulse = 0.85 + 0.15 * sin(t * 3.4) + (1 - ss(0.1, 0.9, a)) * 1.4;
-  dot(c, 0, 0, 0.55 * pulse, '170,200,255', 0.7);
+  dot(c, 0, 0, 0.55 * pulse, ink('170,200,255', '86,64,226'), ink(0.7, 0.9));
   c.fillStyle = '#fff';
   star4(c, 0, 0, 0.42 * pulse, 0.05);
   star4(c, 0, 0, 0.17 * pulse, 0.08, PI / 4);
@@ -658,21 +665,34 @@ function curtain(key: string, st: Stop[]) {
 function aurora(c: Ctx, t: number, a: number, px: number) {
   const e = out(a / 0.7),
     lo = small(px),
-    green = curtain('g', [
+    green = curtain(ink('g', 'G'), ink<Stop[]>([
       [0, 'rgba(120,255,180,0)'],
       [0.05, 'rgba(130,255,185,.6)'],
       [0.2, 'rgba(30,232,130,.5)'],
       [0.5, 'rgba(16,170,150,.34)'],
       [0.78, 'rgba(90,70,230,.24)'],
       [1, 'rgba(150,70,240,0)'],
-    ]);
-  const violet = curtain('v', [
+    ], [
+      [0, 'rgba(0,196,112,0)'],
+      [0.05, 'rgba(0,190,108,.9)'],
+      [0.22, 'rgba(0,204,124,.8)'],
+      [0.48, 'rgba(0,184,190,.55)'],
+      [0.76, 'rgba(70,110,250,.36)'],
+      [1, 'rgba(120,70,250,0)'],
+    ]));
+  const violet = curtain(ink('v', 'V'), ink<Stop[]>([
     [0, 'rgba(200,120,255,0)'],
     [0.06, 'rgba(190,110,255,.42)'],
     [0.25, 'rgba(160,60,245,.42)'],
     [0.6, 'rgba(240,60,170,.28)'],
     [1, 'rgba(255,80,160,0)'],
-  ]);
+  ], [
+    [0, 'rgba(0,170,190,0)'],
+    [0.08, 'rgba(0,176,196,.5)'],
+    [0.3, 'rgba(40,130,244,.5)'],
+    [0.62, 'rgba(126,70,246,.46)'],
+    [1, 'rgba(190,60,230,0)'],
+  ]));
   twinkles(
     c,
     t,
@@ -688,7 +708,7 @@ function aurora(c: Ctx, t: number, a: number, px: number) {
           [1.32, 0.1, 0.07],
           [-1.36, 0.34, 0.07],
         ],
-    '210,255,240',
+    ink('210,255,240', '30,170,130'),
     e,
   );
   c.save();
@@ -696,8 +716,8 @@ function aurora(c: Ctx, t: number, a: number, px: number) {
   const PY = 0.72,
     R = 0.68 * back(a / 0.6);
   add(c);
-  dot(c, 0, 0.1, 1.5, '40,220,160', 0.3 * e);
-  dot(c, 0, -0.5, 1.2, '130,70,240', 0.26 * e);
+  dot(c, 0, 0.1, 1.5, ink('40,220,160', '70,214,160'), 0.3 * e);
+  dot(c, 0, -0.5, 1.2, ink('130,70,240', '160,130,250'), ink(0.26, 0.2) * e);
   const ring = (front: boolean, img: HTMLCanvasElement, rx: number, ry: number, y0: number, H: number, k: number, w: number) => {
     const n = lo ? 34 : 84;
     for (let i = 0; i < n; i++) {
@@ -728,7 +748,7 @@ function aurora(c: Ctx, t: number, a: number, px: number) {
   rays(false);
   over(c);
   if (R > 0.01) {
-    c.fillStyle = rad(c, -0.12, PY - R * 0.75, 0.05, R * 1.7, [0, '#2f8f86'], [0.35, '#14504f'], [0.75, '#0a2a38'], [1, '#071526']);
+    c.fillStyle = rad(c, -0.12, PY - R * 0.75, 0.05, R * 1.7, ...ink<Stop[]>([[0, '#2f8f86'], [0.35, '#14504f'], [0.75, '#0a2a38'], [1, '#071526']], [[0, '#6fe0c0'], [0.35, '#22a58e'], [0.75, '#0f6f78'], [1, '#0b4a62']]));
     c.beginPath();
     c.arc(0, PY, R, 0, TAU);
     c.fill();
@@ -741,7 +761,7 @@ function aurora(c: Ctx, t: number, a: number, px: number) {
       const u = fr(i / 6 + t * 0.03),
         x = -cos(u * PI) * R,
         sq = sin(u * PI);
-      c.fillStyle = `rgba(120,240,200,${0.16 * sq})`;
+      c.fillStyle = `rgba(${ink('120,240,200', '214,255,226')},${ink(0.16, 0.34) * sq})`;
       c.beginPath();
       c.ellipse(x, PY + (hash(i, 2) - 0.4) * R * 1.1, 0.2 * sq * (0.6 + hash(i, 3)), 0.09 + 0.08 * hash(i, 4), 0.3, 0, TAU);
       c.fill();
@@ -782,8 +802,8 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
   c.save();
   if (hit > 0) c.translate(sin(t * 71) * 0.05 * hit, cos(t * 83) * 0.05 * hit);
   add(c);
-  dot(c, 0, 0, 1.5, '255,120,40', (started ? 0.38 : 0.1) * (1 - 0.65 * charge) + hit * 0.7);
-  dot(c, 0, 0, 1.55, '255,60,140', 0.2 * fade);
+  dot(c, 0, 0, 1.5, ink('255,120,40', '255,170,60'), (started ? 0.38 : 0.1) * (1 - 0.65 * charge) + hit * ink(0.7, 0.4));
+  dot(c, 0, 0, 1.55, ink('255,60,140', '255,110,150'), 0.2 * fade);
   // Rays.
   const n = lo ? 12 : 22,
     rl = (1 - 0.72 * charge) * (started ? 1 : charge * 0.5);
@@ -791,7 +811,7 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
     const b = (i / n) * TAU + t * 0.1 + hash(i, 1) * 0.2,
       l = (i % 2 ? 0.72 : 1.12) * (0.75 + 0.35 * noise(t * 2.6 + i * 5, 2)) * rl * (1 + 0.35 * hit),
       w = i % 2 ? 0.045 : 0.075;
-    c.fillStyle = lin(c, 0, 0, cos(b) * l, sin(b) * l, [0, 'rgba(255,250,225,.95)'], [0.4, 'rgba(255,190,80,.6)'], [1, 'rgba(255,90,60,0)']);
+    c.fillStyle = lin(c, 0, 0, cos(b) * l, sin(b) * l, ...ink<Stop[]>([[0, 'rgba(255,250,225,.95)'], [0.4, 'rgba(255,190,80,.6)'], [1, 'rgba(255,90,60,0)']], [[0, 'rgba(255,214,90,1)'], [0.4, 'rgba(255,160,30,.9)'], [1, 'rgba(240,80,30,0)']]));
     c.beginPath();
     c.moveTo(cos(b + PI / 2) * w, sin(b + PI / 2) * w);
     c.lineTo(cos(b) * l, sin(b) * l);
@@ -805,7 +825,7 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
         k = fr(hash(i, 5) + q * 1.5),
         r = mix(1.4, 0.12, k * k),
         l = 0.05 + 0.25 * k;
-      c.strokeStyle = `rgba(170,210,255,${k * charge})`;
+      c.strokeStyle = `rgba(${ink('170,210,255', '46,116,226')},${k * charge})`;
       c.lineWidth = max(0.018, px);
       c.beginPath();
       c.moveTo(cos(b) * r, sin(b) * r);
@@ -822,7 +842,7 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
     for (let i = 0; i < gas; i++) {
       const b = (i / gas) * TAU + hash(i, 3) * 0.2,
         rr = R * 0.88 * wob(b, 1);
-      dot(c, cos(b) * rr, sin(b) * rr, 0.16 + 0.26 * p, ['255,70,70', '255,130,40', '255,60,140'][i % 3], fade * (0.35 + 0.4 * noise(i * 0.9 + t, 8)));
+      dot(c, cos(b) * rr, sin(b) * rr, 0.16 + 0.26 * p, ['255,70,70', ink('255,130,40', '255,140,30'), '255,60,140'][i % 3], fade * (0.35 + 0.4 * noise(i * 0.9 + t, 8)));
     }
     const F = lo ? 22 : 54;
     for (let i = 0; i < F; i++) {
@@ -830,7 +850,7 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
         rr = R * wob(b, 1),
         l = R * (0.1 + 0.34 * hash(i + cyc, 7)),
         w = 0.012 + 0.018 * hash(i, 8);
-      c.fillStyle = `rgba(${i % 3 ? '255,176,84' : '255,226,170'},${fade * 0.75})`;
+      c.fillStyle = `rgba(${i % 3 ? ink('255,176,84', '240,96,24') : ink('255,226,170', '255,190,60')},${fade * ink(0.75, 0.85)})`;
       c.beginPath();
       c.moveTo(cos(b) * rr * 1.03, sin(b) * rr * 1.03);
       c.lineTo(cos(b + w / rr) * (rr - l * 0.3), sin(b + w / rr) * (rr - l * 0.3));
@@ -840,9 +860,9 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
     }
     (
       [
-        [0.93, '255,96,84', 0.05, 1],
-        [1, '255,190,96', 0.032, 1],
-        [1.05, '255,240,200', 0.018, 2],
+        [0.93, ink('255,96,84', '230,50,60'), 0.05, 1],
+        [1, ink('255,190,96', '248,130,20'), 0.032, 1],
+        [1.05, ink('255,240,200', '255,186,50'), 0.018, 2],
       ] as [number, string, number, number][]
     ).forEach(([m, col, w, k]) => {
       c.strokeStyle = `rgba(${col},${fade * 0.8})`;
@@ -857,14 +877,14 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
       c.stroke();
     });
     const S = 0.3 + out(pow(p, 0.5)) * 1.16;
-    c.strokeStyle = `rgba(110,190,255,${0.9 * ss(0.62, 0.1, p)})`;
+    c.strokeStyle = `rgba(${ink('110,190,255', '50,140,246')},${0.9 * ss(0.62, 0.1, p)})`;
     c.lineWidth = max(0.05 * (1 - p), px);
     c.beginPath();
     c.arc(0, 0, S, 0, TAU);
     c.stroke();
     c.save();
     c.rotate(-0.38);
-    c.strokeStyle = `rgba(255,246,220,${ss(0.9, 0.15, p)})`;
+    c.strokeStyle = `rgba(${ink('255,246,220', '250,150,30')},${ss(0.9, 0.15, p)})`;
     c.lineWidth = max(0.045 * (1 - p * 0.7), px);
     c.beginPath();
     c.ellipse(0, 0, min(1.5, S * 1.05), S * 0.28, 0, 0, TAU);
@@ -879,29 +899,30 @@ function supernova(c: Ctx, t: number, a: number, px: number) {
         y = sin(b) * d,
         f = ss(1, 0.5, p),
         l = 0.26 * (1 - p) * sp;
-      c.strokeStyle = `rgba(${['255,226,150', '255,130,90', '190,220,255'][i % 3]},${f * 0.8})`;
+      c.strokeStyle = `rgba(${ink(['255,226,150', '255,130,90', '190,220,255'], ['246,150,20', '232,70,40', '60,130,236'])[i % 3]},${f * 0.8})`;
       c.lineWidth = max(0.022, px);
       c.beginPath();
       c.moveTo(x, y);
       c.lineTo(x - cos(b) * l, y - sin(b) * l);
       c.stroke();
-      dot(c, x, y, max(0.06, px * 2), '255,240,205', f);
+      dot(c, x, y, max(0.06, px * 2), ink('255,240,205', '240,100,20'), f);
     }
   }
   const core = boom < 0 ? mix(started ? 0.34 : 0.05, 0.13, charge) + 0.03 * sin(t * 30) * charge : 0.2 + 0.22 * hit + 0.02 * sin(t * 4);
-  dot(c, 0, 0, core * 3.1, boom < 0 ? '170,205,255' : '255,190,90', 0.95);
+  dot(c, 0, 0, core * 3.1, boom < 0 ? ink('170,205,255', '255,120,30') : ink('255,190,90', '255,150,20'), 0.95);
   dot(c, 0, 0, core * 1.7, '255,255,255', 1);
   dot(c, 0, 0, core * 1.1, '255,255,255', 1);
   c.fillStyle = `rgba(255,255,255,${0.9})`;
   star4(c, 0, 0, core * (3.3 + hit * 0.8), 0.035);
   star4(c, 0, 0, core * 1.7, 0.05, PI / 4);
-  if (hit > 0) dot(c, 0, 0, 1.55, '255,250,235', hit * 1.2);
+  if (hit > 0) dot(c, 0, 0, 1.55, ink('255,250,235', '255,226,120'), hit * ink(1.2, 0.9));
   over(c);
   c.restore();
 }
 
 // 365 days. Orbit's own planet and one bright ring, set with a light for each of the seven milestones before it.
 const LIGHTS = ['255,255,255', '255,112,52', '96,140,255', '84,226,255', '255,96,204', '72,240,156', '255,196,72'];
+const DAYLIGHTS = ['255,255,255', '250,86,30', '60,108,240', '20,180,226', '236,56,176', '16,190,110', '250,170,20'];
 function fullOrbit(c: Ctx, t: number, a: number, px: number) {
   const lo = small(px),
     e = back(a / 0.8),
@@ -913,8 +934,8 @@ function fullOrbit(c: Ctx, t: number, a: number, px: number) {
     drawn = ss(0.45, 1.7, a) * TAU,
     from = PI * 0.85;
   add(c);
-  dot(c, 0, 0, 1.5, '112,86,245', (0.55 + 0.08 * sin(t * 1.1)) * min(1, e));
-  dot(c, 0, 0, 1.1, '170,140,255', 0.3 * min(1, e));
+  dot(c, 0, 0, 1.5, ink('112,86,245', '150,128,250'), (0.55 + 0.08 * sin(t * 1.1)) * min(1, e) * ink(1, 0.8));
+  if (!day) dot(c, 0, 0, 1.1, '170,140,255', 0.3 * min(1, e));
   over(c);
   c.save();
   c.rotate(TILT);
@@ -937,11 +958,11 @@ function fullOrbit(c: Ctx, t: number, a: number, px: number) {
       };
       const Y = OUT * FLAT,
         sheen = (l: number) =>
-          lin(c, 0.04, -Y, -0.04, Y, [0, `rgba(92,70,196,${l * 0.6})`], [0.5, `rgba(150,128,246,${l * 0.85})`], [1, `rgba(226,216,255,${l})`]); // Dim far side, bright near side.
+          lin(c, 0.04, -Y, -0.04, Y, ...ink<Stop[]>([[0, `rgba(92,70,196,${l * 0.6})`], [0.5, `rgba(150,128,246,${l * 0.85})`], [1, `rgba(226,216,255,${l})`]], [[0, `rgba(150,130,236,${l * 0.7})`], [0.5, `rgba(120,96,232,${l * 0.9})`], [1, `rgba(98,70,220,${l})`]])); // Dim far side, bright near side.
       band(IN, 1.09, sheen(0.6));
       band(1.115, 1.285, sheen(0.96));
       band(1.31, OUT, sheen(0.62));
-      c.strokeStyle = lin(c, 0, -Y, 0, Y, [0, 'rgba(238,232,255,.4)'], [1, 'rgba(246,242,255,.95)']);
+      c.strokeStyle = lin(c, 0, -Y, 0, Y, [0, ink('rgba(238,232,255,.4)', 'rgba(110,86,220,.5)')], [1, ink('rgba(246,242,255,.95)', 'rgba(60,34,170,.9)')]);
       c.lineWidth = max(0.014, px * 0.8);
       c.beginPath();
       c.ellipse(0, 0, OUT, OUT * FLAT, 0, b0, b1);
@@ -949,7 +970,7 @@ function fullOrbit(c: Ctx, t: number, a: number, px: number) {
     }
   };
   const lights = (front: boolean) =>
-    LIGHTS.forEach((rgb, i) => {
+    ink(LIGHTS, DAYLIGHTS).forEach((rgb, i) => {
       const f = (i / 7) * TAU + t * 0.32,
         z = sin(f);
       if (z >= 0 !== front) return;
@@ -960,7 +981,7 @@ function fullOrbit(c: Ctx, t: number, a: number, px: number) {
         y = z * MID * FLAT,
         r = 0.088 * (1 + 0.22 * z) * pop * (lo ? 1.25 : 1);
       add(c);
-      dot(c, x, y, r * 2.8, rgb, front ? 0.75 : 0.45);
+      dot(c, x, y, r * 2.8, day && !i ? '110,84,236' : rgb, front ? 0.75 : 0.45);
       over(c);
       c.fillStyle = rad(c, x - r * 0.3, y - r * 0.35, 0, r * 1.35, [0, '#fff'], [0.35, `rgb(${rgb})`], [1, `rgba(${rgb},.75)`]);
       c.beginPath();
@@ -1030,7 +1051,7 @@ function fullOrbit(c: Ctx, t: number, a: number, px: number) {
   if (w > 0 && w < 1) {
     add(c);
     dot(c, 0, 0, 1.5, '190,170,255', 0.5 * (1 - w));
-    c.strokeStyle = `rgba(214,200,255,${0.8 * (1 - w)})`;
+    c.strokeStyle = `rgba(${ink('214,200,255', '110,80,236')},${0.8 * (1 - w)})`;
     c.lineWidth = max(0.06 * (1 - w), px);
     c.beginPath();
     c.arc(0, 0, mix(0.72, 1.5, out(w)), 0, TAU);
@@ -1043,7 +1064,7 @@ export interface StreakIconArt {
   draw: (c: Ctx, t: number, a: number, px: number) => void;
   /** A good-looking moment, for when it stands still. */
   still: number;
-  /** The glow at the top of Progress once it's reached, in dark mode. Also the sky behind the icon in light mode. */
+  /** The glow at the top of Progress once it's reached, in dark mode. */
   night: string;
   /** The same glow in light mode. */
   day: string;
@@ -1064,7 +1085,8 @@ export const STREAK_ICONS: StreakIconArt[] = [
 /** The age of an icon that was unlocked long ago. */
 export const settled = (icon: StreakIconArt) => 40 + icon.still;
 
-export function paintIcon(canvas: HTMLCanvasElement, icon: StreakIconArt, t: number, a: number) {
+/** `light`: the page behind it is light, so it's painted instead of lit. */
+export function paintIcon(canvas: HTMLCanvasElement, icon: StreakIconArt, t: number, a: number, light = false) {
   const w = canvas.width,
     c = canvas.getContext('2d'),
     s = w / (BOX * 2);
@@ -1075,7 +1097,9 @@ export function paintIcon(canvas: HTMLCanvasElement, icon: StreakIconArt, t: num
   c.clearRect(0, 0, w, w);
   if (a < 0) return;
   c.setTransform(s, 0, 0, s, w / 2, w / 2);
+  day = light;
   icon.draw(c, t, a, 1 / s);
+  day = false;
   // The light fades out before the edge of the box, so nothing is ever cut off square.
   c.globalAlpha = 1;
   c.globalCompositeOperation = 'destination-in';

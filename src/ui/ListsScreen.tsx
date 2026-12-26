@@ -1,7 +1,9 @@
 // To-do lists: the lists on the left of the panel, the chosen list by priority on the right.
+import { Fragment } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { LIST_TEMPLATES, listSuggestions } from '../model/catalog';
-import { duration } from '../model/day';
+import { dayKey, duration } from '../model/day';
+import { doneDays } from '../model/doneItems';
 import { draftForList, draftFromItem } from '../model/draft';
 import { store } from '../model/store';
 import { PRIORITY_TITLE, type Priority, type TodoItem, type TodoList } from '../model/types';
@@ -10,6 +12,7 @@ import { IconCheck, IconDown, IconEdit, IconMore, IconPlan, IconPlus, IconRefres
 import { Confirm, Dialog, Menu, under, type At } from './menu';
 import { PRIORITIES, priorityName } from './plan/TaskEditor';
 import { EmojiPicker } from './EmojiPicker';
+import { useSettling, type Settling } from './settle';
 import { ui, useAutoFocus, useSubscribe } from './state';
 
 /** The ring plays only right after an item is ticked, not every time the list is shown. */
@@ -41,14 +44,14 @@ export function itemExtras(item: TodoItem): string {
   return [item.minutes ? duration(item.minutes) : '', steps ? `${steps} step${steps === 1 ? '' : 's'}` : '', item.notes ? 'Notes' : ''].filter(Boolean).join(' · ');
 }
 
-function ItemRow({ item, list }: { item: TodoItem; list: TodoList }) {
+function ItemRow({ item, list, motion = '' }: { item: TodoItem; list: TodoList; motion?: string }) {
   const [menu, setMenu] = useState<At | null>(null);
   const toggle = () => {
     if (store.toggleItem(item.id, list.id)) ui.celebrate();
   };
   const extras = itemExtras(item);
   return (
-    <div class={`item ${item.done ? 'done' : ''}`} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
+    <div class={`item ${item.done ? 'done' : ''} ${motion}`} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
       <button class="open" aria-label={`Open ${item.title}`} onClick={() => ui.set({ editor: draftFromItem(item, list.id) })}>
         <EmojiBadge emoji={item.emoji} color={itemColor(item.id)} muted={item.done} />
         <span class="ttl">{item.title}{extras && <small>{extras}</small>}</span>
@@ -107,19 +110,50 @@ function AddSlot({ list, priority }: { list: TodoList; priority: Priority }) {
   );
 }
 
-function PrioritySection({ p, items, list }: { p: Priority; items: TodoItem[]; list: TodoList }) {
+function PrioritySection({ p, items, list, settling }: { p: Priority; items: TodoItem[]; list: TodoList; settling: Settling }) {
   const [open, setOpen] = useState(true);
+  const left = items.filter((i) => !i.done).length;
   return (
     <section class="section" aria-label={PRIORITY_TITLE[p]}>
       <button class={`pill prio-${p} ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <PrioritySymbol p={p} />
-        {PRIORITY_TITLE[p]}{items.length ? ` (${items.length})` : ''}
+        {PRIORITY_TITLE[p]}{left ? ` (${left})` : ''}
         <span class="chev"><IconDown size={11} /></span>
       </button>
       {open && (
         <>
-          {items.map((i) => <ItemRow key={i.id} item={i} list={list} />)}
+          {items.map((i) => <ItemRow key={i.id} item={i} list={list} motion={settling.motion(i.id)} />)}
           <AddSlot list={list} priority={p} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** What's finished, by the day it was finished. Earlier days stay folded away until you ask for them. */
+function DoneItems({ list, items, settling }: { list: TodoList; items: TodoItem[]; settling: Settling }) {
+  const [open, setOpen] = useState(true);
+  const [all, setAll] = useState(false);
+  if (!items.length) return null;
+  const days = doneDays(items);
+  const today = dayKey(new Date());
+  const earlier = days.filter((d) => d.key !== today).reduce((n, d) => n + d.items.length, 0);
+  return (
+    <section class="section donesec" aria-label="Done">
+      <button class={`pill donepill ${open ? '' : 'closed'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <IconCheck size={12} />
+        {`DONE (${items.length})`}
+        <span class="chev"><IconDown size={11} /></span>
+      </button>
+      {open && (
+        <>
+          {days.filter((d) => all || d.key === today).map((d) => (
+            <Fragment key={d.key}>
+              <div class="doneday">{d.title}</div>
+              {d.items.map((i) => <ItemRow key={i.id} item={i} list={list} motion={settling.motion(i.id)} />)}
+            </Fragment>
+          ))}
+          {earlier > 0 && <button class="earlier" onClick={() => setAll(!all)}>{all ? 'Hide earlier days' : `Show earlier (${earlier})`}</button>}
         </>
       )}
     </section>
@@ -224,6 +258,8 @@ export function ListsScreen() {
   const items = store.sortedItems(list.id);
   const open = items.filter((i) => !i.done).length;
   const showDone = store.settings.showCompleted;
+  const settling = useSettling(list.id, list.items.filter((i) => i.done).map((i) => i.id));
+  const finished = list.items.filter((i) => i.done && !settling.held(i.id));
 
   return (
     <>
@@ -258,12 +294,12 @@ export function ListsScreen() {
         <div class="listbody">
           <div class="sections">
           {PRIORITIES.map((p) => {
-            // Open items first, then finished ones, each oldest first (ListsView.swift).
             const these = list.items
-              .filter((i) => i.priority === p && (showDone || !i.done))
-              .sort((a, b) => (a.done === b.done ? a.createdAt.localeCompare(b.createdAt) : a.done ? 1 : -1));
-            return <PrioritySection key={`${list.id}-${p}`} p={p} items={these} list={list} />;
+              .filter((i) => i.priority === p && (!i.done || settling.held(i.id)))
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+            return <PrioritySection key={`${list.id}-${p}`} p={p} items={these} list={list} settling={settling} />;
           })}
+          {showDone && <DoneItems key={`${list.id}-done`} list={list} items={finished} settling={settling} />}
           <Suggestions key={list.id} list={list} />
           </div>
         </div>

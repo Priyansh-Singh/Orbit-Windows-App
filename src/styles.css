@@ -383,6 +383,21 @@ select.field option { background: var(--raised); }
 .rstack i { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--text-3); margin-left: 6px; }
 .rlist { display: flex; flex-direction: column; gap: 8px; margin-left: 17px; padding-left: 15px; border-left: 2px solid var(--line-strong); }
 @container plan (max-width: 420px) { .rstack { display: none; } }
+/* Finished tasks, together at the end of the day and of a list: grey, so what's left stands out. */
+.donepill { background: var(--prio-none); color: var(--text-2); }
+.donesec .task, .donesec .item { background: transparent; box-shadow: none; }
+.donesec .badge { filter: grayscale(1); }
+.donesec .rcard .rring { filter: grayscale(1); }
+.donesec .rcard .tt b { text-decoration: none; }
+.donesec .check.done { background: var(--text-5); border-color: var(--text-5); }
+.donesec .check svg { animation: none; }
+.doneday { padding: 2px 2px 0; font-size: 12px; font-weight: 500; color: var(--text-3); }
+.earlier { align-self: flex-start; height: 30px; padding: 0 12px; border: none; border-radius: 15px; background: transparent; color: var(--link); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.earlier:hover { background: var(--hover); }
+.task.going, .item.going { animation: going .24s ease-in forwards; pointer-events: none; }
+.task.arrived, .item.arrived { animation: arrived .34s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes going { to { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes arrived { from { opacity: 0; transform: translateY(-12px); } }
 .slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 44px; padding: 0 12px 0 14px; border: 1.4px dashed var(--dashed); border-radius: 14px; background: transparent; color: var(--ph); font-size: 13.5px; text-align: left; width: 100%; }
 .slot:hover { border-color: var(--text-4); color: var(--text-2); }
 .slot .plus { width: 20px; height: 20px; border-radius: 50%; background: var(--pill); color: var(--text-2); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -669,16 +684,12 @@ select.field option { background: var(--raised); }
 @property --tint { syntax: '<color>'; inherits: true; initial-value: #4a4550; }
 .app { transition: --tint 1.4s ease; --tint: var(--tint-night, #4a4550); }
 html[data-theme='light'] .app { --tint: var(--tint-day, #dfd9e3); }
-.tinted { background: radial-gradient(74% 340px at 50% -18px, var(--tint) 0, color-mix(in srgb, var(--tint) 72%, transparent) 26%, color-mix(in srgb, var(--tint) 36%, transparent) 56%, color-mix(in srgb, var(--tint) 10%, transparent) 84%, transparent 100%) no-repeat, var(--panel); }
+/* On black even a faint glow shows, so it fades sooner there to look as short as on white. */
+.tinted { background: radial-gradient(66% 250px at 50% -18px, var(--tint) 0, color-mix(in srgb, var(--tint) 80%, transparent) 17%, color-mix(in srgb, var(--tint) 48%, transparent) 37%, color-mix(in srgb, var(--tint) 20%, transparent) 60%, color-mix(in srgb, var(--tint) 6%, transparent) 80%, transparent 100%) no-repeat, var(--panel); }
+html[data-theme='light'] .tinted { background: radial-gradient(74% 340px at 50% -18px, var(--tint) 0, color-mix(in srgb, var(--tint) 72%, transparent) 26%, color-mix(in srgb, var(--tint) 36%, transparent) 56%, color-mix(in srgb, var(--tint) 10%, transparent) 84%, transparent 100%) no-repeat, var(--panel); }
 .sicon { display: block; flex: none; margin: 0 -14px; pointer-events: none; }
 .sicon.locked { filter: grayscale(1) brightness(.62); opacity: .62; }
-/* The milestones are lights in a night sky. On a light page each one brings its own bit of that sky. */
-.sky { display: grid; place-items: center; }
-html[data-theme='light'] .sky { position: relative; isolation: isolate; }
-html[data-theme='light'] .sky::before { content: ''; position: absolute; z-index: -1; width: calc(var(--sky) * .84); height: calc(var(--sky) * .84); border-radius: 50%; background: radial-gradient(circle at 50% 24%, color-mix(in oklab, var(--night) 82%, #ffffff), color-mix(in oklab, var(--night) 78%, #000000) 58%, color-mix(in oklab, var(--night) 40%, #06050a)); box-shadow: 0 6px 18px color-mix(in srgb, var(--night) 34%, transparent), inset 0 0 0 1px rgba(255,255,255,.14); }
-html[data-theme='light'] .sky.off::before { background: radial-gradient(circle at 50% 24%, #ffffff, #efedf1); box-shadow: inset 0 0 0 1px #e6e3e9, 0 2px 8px rgba(40,34,60,.06); }
-html[data-theme='light'] .sky .sicon { transform: scale(.78); }
-html[data-theme='light'] .sky.off .sicon { filter: grayscale(1) invert(1) brightness(.92) contrast(.7); opacity: .4; }
+html[data-theme='light'] :not(.night) > .sicon.locked { filter: grayscale(1) contrast(.55) brightness(1.3); opacity: .5; }
 .jgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; padding: 0 16px 18px; max-width: 1120px; margin: 0 auto; }
 .jcard { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--lift); }
 .jcard.stats { flex-direction: row; gap: 0; padding: 0; grid-column: 1 / -1; }

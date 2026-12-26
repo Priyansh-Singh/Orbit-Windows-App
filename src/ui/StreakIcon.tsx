@@ -7,6 +7,7 @@ interface Live {
   /** When it was unlocked, on the loop's clock. */
   born: number;
   seen: boolean;
+  light: boolean;
 }
 
 const live = new Map<HTMLCanvasElement, Live>();
@@ -14,6 +15,17 @@ const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-mot
 const now = () => performance.now() / 1000;
 let running = false;
 let last = 0;
+
+/** The page behind the icon is light. The trophy and the intro stay night in both modes. */
+const onLight = (canvas: HTMLCanvasElement) => document.documentElement.dataset.theme === 'light' && !canvas.closest('.night');
+
+/** Icons that stand still, and how to draw them again when the mode changes. */
+const stills = new Map<HTMLCanvasElement, () => void>();
+if (typeof MutationObserver === 'function' && typeof document !== 'undefined')
+  new MutationObserver(() => {
+    for (const [canvas, it] of live) it.light = onLight(canvas);
+    for (const paint of stills.values()) paint();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 function frame() {
   if (!live.size) {
@@ -28,7 +40,7 @@ function frame() {
   const t = now();
   if (t - last > 1 / 50) {
     last = t;
-    for (const [canvas, it] of live) if (it.seen) paintIcon(canvas, it.icon, it.icon.still + t, t - it.born);
+    for (const [canvas, it] of live) if (it.seen) paintIcon(canvas, it.icon, it.icon.still + t, t - it.born, it.light);
   }
   requestAnimationFrame(frame);
 }
@@ -72,14 +84,17 @@ export function StreakIcon({ icon, size, locked = false, play = 0 }: Props) {
     if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
     const it = live.get(canvas);
     // Draw at once, so nothing blinks when the size changes.
-    if (it && !still) paintIcon(canvas, art, art.still + now(), now() - it.born);
-    else paintIcon(canvas, art, art.still, settled(art));
+    if (it && !still) paintIcon(canvas, art, art.still + now(), now() - it.born, it.light);
+    else paintIcon(canvas, art, art.still, settled(art), onLight(canvas));
+    if (!still) return;
+    stills.set(canvas, () => paintIcon(canvas, art, art.still, settled(art), onLight(canvas)));
+    return () => void stills.delete(canvas);
   }, [art, pixels, still]);
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || still) return;
-    live.set(canvas, { icon: art, born: play ? now() : now() - settled(art), seen: true });
+    live.set(canvas, { icon: art, born: play ? now() : now() - settled(art), seen: true, light: onLight(canvas) });
     eye?.observe(canvas);
     start();
     return () => {

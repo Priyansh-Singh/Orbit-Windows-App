@@ -22,8 +22,8 @@ export function MonthView({ date }: { date: Date }) {
         {cells.slice(0, 7).map((d) => <div key={`h${d.getDay()}`} class="dn">{weekdayShort(d)}</div>)}
         {cells.map((d) => {
           const key = dayKey(d);
-          // One-off tasks first: they say more about a day than the daily routine does.
-          const tasks = store.tasksOn(d).filter((t) => matches(t, ui.search)).sort((a, b) => Number(a.repeatDays.length > 0) - Number(b.repeatDays.length > 0));
+          // What's still to do first, and one-off tasks before the daily routine: they say more about a day.
+          const tasks = store.tasksOn(d).filter((t) => matches(t, ui.search)).sort((a, b) => Number(!!store.statusOf(a, key)) - Number(!!store.statusOf(b, key)) || Number(a.repeatDays.length > 0) - Number(b.repeatDays.length > 0));
           const p = store.dayProgress(d);
           const out = d.getMonth() !== date.getMonth();
           const { routines, rest } = store.settings.groupRoutines && !ui.search.trim() ? groupDay(tasks) : { routines: [], rest: tasks };
