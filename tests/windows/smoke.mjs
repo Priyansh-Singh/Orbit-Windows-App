@@ -289,6 +289,10 @@ const run = {
       const item = named(await things('Orbit'), 'Open Buy stamps');
       if (!item) await desk('wheel', { x: (await see('Orbit', 'Open Write report')).x, y: (await see('Orbit', 'Open Write report')).y, clicks: -3 });
       await click('Orbit', 'Open Buy stamps');
+      // The button for Done stays on top of whatever is under it, so what's asked for has to come out from there first.
+      const done = await see('Orbit', 'Done');
+      await desk('wheel', { x: done.x, y: done.y - 120, clicks: -3 });
+      await sleep(400);
       await click('Orbit', 'Reschedule');
       await see('Orbit', 'Next month');
       await screenshot('reschedule');
@@ -424,7 +428,8 @@ const run = {
       await sleep(300);
       await screenshot('new-goal');
       await click('Orbit', 'Save');
-      await until('not saved to disk', () => game().some(([k, v]) => k.startsWith('goal/') && v.title === 'Learn the piano' && v.kind === 'planet' && v.word));
+      // This machine has no graphics card, so everything waits while it draws the first planet.
+      await until('not saved to disk', () => game().some(([k, v]) => k.startsWith('goal/') && v.title === 'Learn the piano' && v.kind === 'planet' && v.word), 45_000);
       await see('Orbit', /^A secret world/);
       await sleep(5000);
       await screenshot('planet');

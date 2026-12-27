@@ -1036,3 +1036,11 @@ html[data-theme='light'] .moon .dark { fill: #e8e3f2; } html[data-theme='light']
 .kinds b { display: block; font-size: 13.5px; } .kinds small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-3); }
 .gaside > .gcard, .ggrid .gcard { flex: none; }
 .navbtn i.count { font-style: normal; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+
+/* In a short window the task card gets smaller, so everything you can do with a task is still there without scrolling. */
+@media (max-height: 740px) {
+  .dialog { max-height: calc(100vh - 32px); }
+  .dialog.tinted .emblem { width: 64px; height: 64px; font-size: 27px; } .dialog.tinted .shead + .sbody:has(> .emblem) { margin-top: -34px; }
+  .dialog.tinted .cardtitle { font-size: 22px; margin: 0; }
+  .dialog.tinted .scard.info { padding-top: 11px; padding-bottom: 11px; gap: 4px; } .dialog.tinted .scard.info hr { display: none; }
+}

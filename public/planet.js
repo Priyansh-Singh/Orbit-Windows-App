@@ -894,20 +894,30 @@ const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); ret
 const FACES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]], GROUND = 96, SLEEP = 95, PROBE = 191;
 
 // ---------------------------------------------------------------- the planet
+const PARTS = { surface: [SURFACE_V, SURFACE_F], slopes: [FULL_V, Forms.SLOPES], cloud: [CLOUD_V, CLOUD_F], plant: [PLANT_V, PLANT_F], dot: [DOT_V, DOT_F], ring: [RING_V, RING_F], moon: [MOON_V, MOON_F], glow: [GLOW_V, GLOW_F], film: [GLOW_V, FILM_F], edge: [GLOW_V, EDGE_F], find: [FIND_V, FIND_F], spark: [SPARK_V, SPARK_F] };
+const CANVAS = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+/** Hands a program to the graphics card without waiting for it. */
+const begin = (gl, vs, fs) => { const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, parts }; };
 class Planet {
+  /** Gets everything ready that a world of this form needs, in the background, and says when it's done. Otherwise the whole page, and the app around it, would wait. */
+  static warm(canvas, form, done) {
+    const gl = canvas.getContext('webgl2', CANVAS); if (!gl) return done(); const fast = gl.getExtension('KHR_parallel_shader_compile'), begun = canvas.begun ||= {};
+    for (const [k, [vs, fs]] of Object.entries(PARTS)) begun[k] ||= begin(gl, vs, fs); begun['form ' + form] ||= begin(gl, FULL_V, Forms.source(form));
+    const look = () => { if (gl.isContextLost()) return; if (!fast || Object.values(begun).every((b) => gl.getProgramParameter(b.p, fast.COMPLETION_STATUS_KHR))) done(); else setTimeout(look, 25); }; look();
+  }
   constructor(canvas, { detail = 384, mesh = 110, lush = 1 } = {}) {
-    const gl = this.gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) throw new Error('no-webgl');
+    const gl = this.gl = canvas.getContext('webgl2', CANVAS); if (!gl) throw new Error('no-webgl');
     this.canvas = canvas; this.detail = detail; this.lush = lush; this.quiet = 0; this.thin = 1; // thin: the share of plants that's drawn, for slow screens
     this.half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    this.prog = { surface: this.make(SURFACE_V, SURFACE_F), slopes: this.make(FULL_V, Forms.SLOPES), cloud: this.make(CLOUD_V, CLOUD_F), plant: this.make(PLANT_V, PLANT_F), dot: this.make(DOT_V, DOT_F), ring: this.make(RING_V, RING_F), moon: this.make(MOON_V, MOON_F), glow: this.make(GLOW_V, GLOW_F), film: this.make(GLOW_V, FILM_F), edge: this.make(GLOW_V, EDGE_F), find: this.make(FIND_V, FIND_F), spark: this.make(SPARK_V, SPARK_F) };
+    this.prog = Object.fromEntries(Object.entries(PARTS).map(([k, [vs, fs]]) => [k, this.make(vs, fs, k)]));
     this.forms = {}; this.maps = {}; this.shapes = {}; this.probes = {}; this.fbo = gl.createFramebuffer(); this.fbo2 = gl.createFramebuffer(); this.empty = gl.createVertexArray();
     const [P, I] = sphere(mesh), [p2, i2] = sphere(18); this.ball = this.arrays([[0, 3, P]], I.length, I); this.small = this.arrays([[0, 3, p2]], i2.length, i2); const [p3, i3] = sphere(6); this.puff = { p: this.buffer(p3), i: this.buffer(i3, true), n: i3.length };
     this.finds = []; this.zoom = 1; this.shift = [0, 0]; this.flight = null; this.focus = null; this.findMesh = null; this.flora = []; this.marks = [];
     this.sparkBuffer = gl.createBuffer(); this.sparkVao = gl.createVertexArray(); gl.bindVertexArray(this.sparkVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuffer); for (const [loc, size, at] of [[0, 4, 0], [1, 4, 16], [2, 1, 32]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, at); } gl.bindVertexArray(null);
     const ring = []; for (let i = 0; i <= 160; i++) ring.push(i / 160 * 6.28319, 0, i / 160 * 6.28319, 1); this.ringMesh = this.arrays([[0, 2, new Float32Array(ring)]], ring.length / 2);
   }
-  make(vs, fs) { const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); } return { p, u }; }
-  form(name) { return this.forms[name] ||= this.make(FULL_V, Forms.source(name)); }
+  make(vs, fs, name) { const gl = this.gl, { p, parts } = this.canvas.begun?.[name] ?? begin(gl, vs, fs); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(parts.map((h) => gl.getShaderInfoLog(h)).join('') || gl.getProgramInfoLog(p) || 'no program'); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); } return { p, u }; }
+  form(name) { return this.forms[name] ||= this.make(FULL_V, Forms.source(name), 'form ' + name); }
   cube(half, n) { const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); for (let i = 0; i < 6; i++) half ? gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.HALF_FLOAT, null) : gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, v); return t; }
   buffer(data, index) { const gl = this.gl, b = gl.createBuffer(), t = index ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; if (index) gl.bindVertexArray(null); gl.bindBuffer(t, b); gl.bufferData(t, data, gl.STATIC_DRAW); return b; }
   /** Vertex data for one drawing. Pass a ready buffer instead of numbers to share it. */
@@ -1032,13 +1042,20 @@ window.OrbitPlanet = (() => {
 
   const now = { word: '', grown: 0, quiet: false, finds: [], still: false };
   let planet = null, broken = false, genes = null, shown = 0, yaw = 0, pitch = 0, push = 0, hold = null, time = 3, last = 0, live = true, dirty = true, rest = 0, easier = 0, slow = 0, frames = 0, since = 0, kept = null, drawn = false;
-  const EASIER = [[2, 1], [1.5, 0.75], [1.25, 0.5], [1, 0.35]], still = () => now.still || calm.matches;
-  const build = () => { try { planet = new Planet(world, { detail: 384, mesh: matchMedia('(pointer:coarse)').matches ? 112 : 140 }); planet.thin = EASIER[easier][1]; planet.snap = true; } catch (e) { console.warn(e); planet = null; broken = true; tell({ type: 'failed' }); } dirty = true; };
+  const EASIER = [[2, 1], [1.5, 0.75], [1.25, 0.5], [1, 0.35]], still = () => now.still || frozen || calm.matches;
+  /** Pictures in a row that took far too long. Without a real graphics card the planet gets simpler at once, and then holds still, so the app around it stays quick. */
+  let crawl = 0, frozen = false;
+  /** Makes the planet, once its graphics are ready. `waits` is how many are still on their way. */
+  let waits = 0;
+  const build = () => { if (broken || !genes) return; const mine = ++waits, g = genes; Planet.warm(world, g.form, () => {
+    if (mine !== waits) return; waits = 0;
+    if (!planet) try { planet = new Planet(world, { detail: 384, mesh: matchMedia('(pointer:coarse)').matches ? 112 : 140 }); planet.thin = EASIER[easier][1]; planet.snap = true; planet.quiet = now.quiet ? 1 : 0; } catch (e) { console.warn(e); planet = null; broken = true; tell({ type: 'failed' }); }
+    dirty = true; settle(); last = performance.now(); }); };
   const size = () => { const d = Math.min(EASIER[easier][0], devicePixelRatio || 1), w = Math.round(world.clientWidth * d), h = Math.round(world.clientHeight * d); if (w && h && (world.width !== w || world.height !== h)) { world.width = w; world.height = h; dirty = true; } };
 
   const mine = () => now.finds, awake = () => now.grown >= 38, young = () => now.grown < 14, key = () => now.word.trim().toLowerCase();
   const take = (list) => list.map((f) => ({ k: f.k, d: f.d, n: f.n, s: f.s, a: f.a || 0, p: f.p, z: f.z ?? -1, at: f.at || 0 })).filter((f) => KINDS[f.k]);
-  const settle = () => { if (!planet || !genes) return; planet.finds = mine(); planet.settle(genes); rest = 0; dirty = true; };
+  const settle = () => { if (!planet || !genes || waits) return; planet.finds = mine(); planet.settle(genes); rest = 0; dirty = true; };
 
   /** What to show. `from` makes it grow there from an earlier age. */
   const show = (o) => {
@@ -1047,19 +1064,20 @@ window.OrbitPlanet = (() => {
     const fresh = o.word !== now.word || !genes; now.word = o.word; now.grown = o.grown;
     const finds = take(o.finds || []), other = JSON.stringify(finds) !== JSON.stringify(mine().map(({ g, wait, ...f }) => f)); if (fresh || other) now.finds = finds;
     if (o.quiet !== now.quiet || fresh) { now.quiet = !!o.quiet; world.classList.toggle('quiet', now.quiet); if (planet) planet.quiet = now.quiet ? 1 : 0; dirty = true; rest = 0; }
-    if (fresh) { cancel(); aim = null; near = 0; genes = dna(now.word); shown = o.from ?? now.grown; yaw = o.yaw ?? 0; pitch = 0; document.documentElement.style.setProperty('--air', genes.air.map((x) => Math.round(x * 255)).join(' ')); drawn = false; settle(); } else if (o.from !== undefined) shown = o.from;
+    if (fresh) { cancel(); aim = null; near = 0; genes = dna(now.word); shown = o.from ?? now.grown; yaw = o.yaw ?? 0; pitch = 0; document.documentElement.style.setProperty('--air', genes.air.map((x) => Math.round(x * 255)).join(' ')); drawn = false; build(); } else if (o.from !== undefined) shown = o.from;
     if (other && !fresh) settle();
     dirty = true; rest = 0;
   };
 
   const frame = (t) => {
-    requestAnimationFrame(frame); const gap = t - last, dt = Math.min(0.05, gap / 1000 || 0); last = t; if (!planet || !genes || !live) return;
+    requestAnimationFrame(frame); const gap = t - last, dt = Math.min(0.05, gap / 1000 || 0); last = t; if (!planet || !genes || !live || waits) return;
     follow(dt); const moving = Math.abs(shown - now.grown) > 0.05;
     if (moving) { shown += still() ? now.grown - shown : Math.sign(now.grown - shown) * Math.min(Math.abs(now.grown - shown), dt * Math.max(5, Math.abs(now.grown - shown) * 1.4)); rest = 0; dirty = true; } else { shown = now.grown; rest += dt; }
     if (!still()) time += dt * (now.quiet ? 0.35 : 1); if (spots.length) yaw -= still() ? 0 : dt * (now.quiet ? 0.35 : 1) * genes.spin; if (!hold && !aim) { yaw += push * dt; push *= Math.exp(-dt * 2.4); pitch += (0.12 - pitch) * Math.min(1, dt * 1.2); }
     if (still() && !dirty && !hold && Math.abs(push) < 0.01) return;
     if (dirty || rest < 1) planet.grow(genes, shown, rest < 0.18); if (rest >= 0.18) dirty = false; planet.draw(time, yaw, pitch); place();
     if (!drawn) { drawn = true; tell({ type: 'drawn' }); world.classList.add('here'); }
+    crawl = gap > 220 ? crawl + 1 : 0; if (crawl > 2) { crawl = 0; if (easier < 3) { planet.thin = EASIER[easier = 3][1]; size(); } else frozen = true; }
     frames++; if (gap > 400 || moving || flight) { since = t; frames = 0; } else if (t - since > 1500) { const rate = frames * 1000 / (t - since); since = t; frames = 0; slow = rate < 40 ? slow + 1 : 0; if (slow > 1 && easier < 3 && !still()) { slow = 0; planet.thin = EASIER[++easier][1]; size(); } }
   };
 
@@ -1116,7 +1134,7 @@ window.OrbitPlanet = (() => {
   };
   /** Shows up to three glowing spots to choose from. */
   const probe = () => {
-    if (!planet || !genes || flight || !planet.last) return tell({ type: 'spots', labels: [] }); if (spots.length) return tell({ type: 'spots', labels: spots.map((s) => s.label) }); aim = null;
+    if (!planet || !genes || flight || waits || !planet.last) return tell({ type: 'spots', labels: [] }); if (spots.length) return tell({ type: 'spots', labels: spots.map((s) => s.label) }); aim = null;
     const go = () => {
       spots = options(false); if (!spots.length) spots = options(true).slice(0, 1); tell({ type: 'spots', labels: spots.map((s) => s.label) });
       $('spots').replaceChildren(...spots.map((s, i) => { const b = document.createElement('button'), t = document.createElement('span'); b.type = 'button'; b.className = 'spot'; b.id = 's' + i; t.textContent = s.label; b.append(document.createElement('i'), t); b.onclick = () => launch(s); s.el = b; return b; }));
@@ -1133,15 +1151,17 @@ window.OrbitPlanet = (() => {
     const W = p.canvas.width, cut = W * Math.max(0.34, Math.min(0.80, 3.4 * Math.max(K.wide[f.n - 1] || 0.07 + 0.03 * f.n, flies ? 0 : up * (0.85 + 0.25 * f.n)))), out = document.createElement('canvas'); out.width = out.height = 176; out.getContext('2d').drawImage(p.canvas, (W - cut) / 2, (W - cut) / 2, cut, cut, 0, 0, 176, 176); return out;
   };
   let small = null; const pictures = [];
-  const picture = () => { const o = pictures.shift(); if (!o) return; try { const n = o.size || 240; if (!small) { const c = document.createElement('canvas'); c.width = c.height = n; small = new Planet(c, { detail: 192, mesh: 72, lush: 0.75 }); small.snap = true; } const g = dna(o.word), what = JSON.stringify([o.word, o.grown, o.finds]); small.quiet = o.quiet ? 1 : 0; if (small.what !== what) { small.what = what; small.finds = take(o.finds || []); small.settle(g); small.grow(g, o.grown); } const f = o.look && small.finds.find((x) => x.k === o.look); let drawn = small.canvas; if (f && !KINDS[f.k].sky) drawn = closeUp(small, g, f); else small.draw(3, 0, 0.12); tell({ type: 'picture', id: o.id, data: drawn.toDataURL('image/png') }); } catch (e) { console.warn(e); tell({ type: 'picture', id: o.id, data: '' }); } if (pictures.length) setTimeout(picture, 30); };
+  const paper = document.createElement('canvas');
+  const picture = () => { const o = pictures[0]; if (!o) return; if (waits || (genes && !drawn && !broken)) return setTimeout(picture, 60); if (!small) paper.width = paper.height = o.size || 240; Planet.warm(paper, dna(o.word).form, () => { pictures.shift(); paint(o); if (pictures.length) setTimeout(picture, 30); }); };
+  const paint = (o) => { try { if (!small) { small = new Planet(paper, { detail: 192, mesh: 72, lush: 0.75 }); small.snap = true; } const g = dna(o.word), what = JSON.stringify([o.word, o.grown, o.finds]); small.quiet = o.quiet ? 1 : 0; if (small.what !== what) { small.what = what; small.finds = take(o.finds || []); small.settle(g); small.grow(g, o.grown); } const f = o.look && small.finds.find((x) => x.k === o.look); let drawn = small.canvas; if (f && !KINDS[f.k].sky) drawn = closeUp(small, g, f); else small.draw(3, 0, 0.12); tell({ type: 'picture', id: o.id, data: drawn.toDataURL('image/png') }); } catch (e) { console.warn(e); tell({ type: 'picture', id: o.id, data: '' }); } };
 
   world.onpointerdown = (e) => { if (flight) return; aim = null; hold = { x: e.clientX, y: e.clientY }; push = 0; world.setPointerCapture(e.pointerId); };
   world.onpointermove = (e) => { if (!hold) return; const x = (e.clientX - hold.x) / world.clientHeight * 3.2, y = (e.clientY - hold.y) / world.clientHeight * 2; hold = { x: e.clientX, y: e.clientY }; yaw += x; push = push * 0.6 + x * 60 * 0.4; if (e.pointerType === 'mouse') pitch = Math.max(-1.1, Math.min(1.1, pitch + y)); dirty = true; };
   world.onpointerup = world.onpointercancel = () => { hold = null; };
   world.onkeydown = (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { push = k * 1.6; if (still()) { yaw += k * 0.3; push = 0; } dirty = true; e.preventDefault(); } };
-  world.addEventListener('webglcontextlost', (e) => { e.preventDefault(); planet = null; }); world.addEventListener('webglcontextrestored', () => { build(); drawn = false; settle(); });
+  world.addEventListener('webglcontextlost', (e) => { e.preventDefault(); planet = null; world.begun = null; }); world.addEventListener('webglcontextrestored', () => { drawn = false; build(); });
   addEventListener('resize', size); new ResizeObserver(size).observe(world); document.addEventListener('visibilitychange', () => { last = performance.now(); });
-  build(); size(); requestAnimationFrame(frame); setTimeout(() => tell({ type: broken ? 'failed' : 'ready' }), 0);
+  size(); requestAnimationFrame(frame); setTimeout(() => { broken = !document.createElement('canvas').getContext('webgl2'); tell({ type: broken ? 'failed' : 'ready' }); }, 0);
 
   return {
     show, probe, cancel: () => { cancel(); dirty = true; },

@@ -129,20 +129,30 @@ const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); ret
 const FACES = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]], GROUND = 96, SLEEP = 95, PROBE = 191;
 
 // ---------------------------------------------------------------- the planet
+const PARTS = { surface: [SURFACE_V, SURFACE_F], slopes: [FULL_V, Forms.SLOPES], cloud: [CLOUD_V, CLOUD_F], plant: [PLANT_V, PLANT_F], dot: [DOT_V, DOT_F], ring: [RING_V, RING_F], moon: [MOON_V, MOON_F], glow: [GLOW_V, GLOW_F], film: [GLOW_V, FILM_F], edge: [GLOW_V, EDGE_F], find: [FIND_V, FIND_F], spark: [SPARK_V, SPARK_F] };
+const CANVAS = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+/** Hands a program to the graphics card without waiting for it. */
+const begin = (gl, vs, fs) => { const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, parts }; };
 class Planet {
+  /** Gets everything ready that a world of this form needs, in the background, and says when it's done. Otherwise the whole page, and the app around it, would wait. */
+  static warm(canvas, form, done) {
+    const gl = canvas.getContext('webgl2', CANVAS); if (!gl) return done(); const fast = gl.getExtension('KHR_parallel_shader_compile'), begun = canvas.begun ||= {};
+    for (const [k, [vs, fs]] of Object.entries(PARTS)) begun[k] ||= begin(gl, vs, fs); begun['form ' + form] ||= begin(gl, FULL_V, Forms.source(form));
+    const look = () => { if (gl.isContextLost()) return; if (!fast || Object.values(begun).every((b) => gl.getProgramParameter(b.p, fast.COMPLETION_STATUS_KHR))) done(); else setTimeout(look, 25); }; look();
+  }
   constructor(canvas, { detail = 384, mesh = 110, lush = 1 } = {}) {
-    const gl = this.gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!gl) throw new Error('no-webgl');
+    const gl = this.gl = canvas.getContext('webgl2', CANVAS); if (!gl) throw new Error('no-webgl');
     this.canvas = canvas; this.detail = detail; this.lush = lush; this.quiet = 0; this.thin = 1; // thin: the share of plants that's drawn, for slow screens
     this.half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    this.prog = { surface: this.make(SURFACE_V, SURFACE_F), slopes: this.make(FULL_V, Forms.SLOPES), cloud: this.make(CLOUD_V, CLOUD_F), plant: this.make(PLANT_V, PLANT_F), dot: this.make(DOT_V, DOT_F), ring: this.make(RING_V, RING_F), moon: this.make(MOON_V, MOON_F), glow: this.make(GLOW_V, GLOW_F), film: this.make(GLOW_V, FILM_F), edge: this.make(GLOW_V, EDGE_F), find: this.make(FIND_V, FIND_F), spark: this.make(SPARK_V, SPARK_F) };
+    this.prog = Object.fromEntries(Object.entries(PARTS).map(([k, [vs, fs]]) => [k, this.make(vs, fs, k)]));
     this.forms = {}; this.maps = {}; this.shapes = {}; this.probes = {}; this.fbo = gl.createFramebuffer(); this.fbo2 = gl.createFramebuffer(); this.empty = gl.createVertexArray();
     const [P, I] = sphere(mesh), [p2, i2] = sphere(18); this.ball = this.arrays([[0, 3, P]], I.length, I); this.small = this.arrays([[0, 3, p2]], i2.length, i2); const [p3, i3] = sphere(6); this.puff = { p: this.buffer(p3), i: this.buffer(i3, true), n: i3.length };
     this.finds = []; this.zoom = 1; this.shift = [0, 0]; this.flight = null; this.focus = null; this.findMesh = null; this.flora = []; this.marks = [];
     this.sparkBuffer = gl.createBuffer(); this.sparkVao = gl.createVertexArray(); gl.bindVertexArray(this.sparkVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuffer); for (const [loc, size, at] of [[0, 4, 0], [1, 4, 16], [2, 1, 32]]) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 36, at); } gl.bindVertexArray(null);
     const ring = []; for (let i = 0; i <= 160; i++) ring.push(i / 160 * 6.28319, 0, i / 160 * 6.28319, 1); this.ringMesh = this.arrays([[0, 2, new Float32Array(ring)]], ring.length / 2);
   }
-  make(vs, fs) { const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); } return { p, u }; }
-  form(name) { return this.forms[name] ||= this.make(FULL_V, Forms.source(name)); }
+  make(vs, fs, name) { const gl = this.gl, { p, parts } = this.canvas.begun?.[name] ?? begin(gl, vs, fs); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(parts.map((h) => gl.getShaderInfoLog(h)).join('') || gl.getProgramInfoLog(p) || 'no program'); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); } return { p, u }; }
+  form(name) { return this.forms[name] ||= this.make(FULL_V, Forms.source(name), 'form ' + name); }
   cube(half, n) { const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); for (let i = 0; i < 6; i++) half ? gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA16F, n, n, 0, gl.RGBA, gl.HALF_FLOAT, null) : gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, v); return t; }
   buffer(data, index) { const gl = this.gl, b = gl.createBuffer(), t = index ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER; if (index) gl.bindVertexArray(null); gl.bindBuffer(t, b); gl.bufferData(t, data, gl.STATIC_DRAW); return b; }
   /** Vertex data for one drawing. Pass a ready buffer instead of numbers to share it. */
