@@ -96,16 +96,25 @@ window.OrbitPlanet = (() => {
   const add = (s) => { const list = mine(); let f = list.find((x) => x.k === s.k); if (f) { f.g = f.g ?? f.n; f.n = Math.min(3, f.n + 1); } else { f = { ...findOf(s), n: 1, g: 0 }; list.push(f); } f.at = list.reduce((a, x) => Math.max(a, x.at || 0), 0) + 1; if (still()) delete f.g; else f.wait = 0; return f; };
   const arrive = (s) => { const had = !!s.up, f = add(s); settle(); const asleep = !s.sky && !awake(); tell({ type: 'landed', name: asleep ? 'Something is asleep here' : nameOf(f), grew: had && !asleep, asleep, craft: PROBES[s.probe] }); };
   const launch = (s) => {
+    if (!spots.includes(s)) return; // one tap, one probe
     cancel(); s.probe = craft(s.place, s.zone?.tags); const K = KINDS[s.k]; tell({ type: 'picked', find: findOf(s), craft: PROBES[s.probe] });
     if (still()) { if (!s.sky) look(s.d, 9, K.up ? 0.44 : 0.36, K.up, K.wide[(s.up?.n || 0)] + 0.05); arrive(s); tell({ type: 'free' }); return; }
     if (s.sky) aim = { d: s.d, free: true, zoom: 1.12, left: 4.5 }; else look(s.d, 8, K.up ? 0.44 : 0.36, K.up, K.wide[Math.min(2, s.up?.n || 0)] + 0.05); flight = { d: s.d, t: -0.35, sky: s.sky, spot: s, probe: s.probe }; dirty = true;
+  };
+  /** A tap goes by the finger itself. On an iPhone, `click` sometimes never comes when the page is moving: Safari's engine then takes the tap for a hover. */
+  const press = (b, go) => {
+    let at = null;
+    b.onpointerdown = (e) => { at = e.button ? null : [e.clientX, e.clientY]; };
+    b.onpointercancel = () => { at = null; };
+    b.onpointerup = (e) => { if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 30) go(); at = null; };
+    b.onclick = go; // the keyboard, VoiceOver and Narrator
   };
   /** Shows up to three glowing spots to choose from. */
   const probe = () => {
     if (!planet || !genes || flight || waits || !planet.last) return tell({ type: 'spots', labels: [] }); if (spots.length) return tell({ type: 'spots', labels: spots.map((s) => s.label) }); aim = null;
     const go = () => {
       spots = options(false); if (!spots.length) spots = options(true).slice(0, 1); tell({ type: 'spots', labels: spots.map((s) => s.label) });
-      $('spots').replaceChildren(...spots.map((s, i) => { const b = document.createElement('button'), t = document.createElement('span'); b.type = 'button'; b.className = 'spot'; b.id = 's' + i; t.textContent = s.label; b.append(document.createElement('i'), t); b.onclick = () => launch(s); s.el = b; return b; }));
+      $('spots').replaceChildren(...spots.map((s, i) => { const b = document.createElement('button'), t = document.createElement('span'); b.type = 'button'; b.className = 'spot'; b.id = 's' + i; t.textContent = s.label; b.append(document.createElement('i'), t); press(b, () => launch(s)); s.el = b; return b; }));
       place(); dirty = true; if (spots.length && !spots.some((s) => s.el.style.visibility !== 'hidden')) look(spots[0].d, 4, 0.9);
     };
     if (near > 0.05) { near = 0; setTimeout(go, 60); } else go();

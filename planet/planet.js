@@ -259,7 +259,7 @@ class Planet {
     findsPass(this.findMesh?.sheer, true, [0, 1, 0, 0], flat);
     if (sparks.length) { const u = use('spark'); gl.uniform1f(u.uSize, 1); gl.uniform1f(u.uPoint, S / t); gl.bindVertexArray(this.sparkVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.sparkBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sparks), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, sparks.length / 9); }
     if (g.film && f.air > 0) { const u = use('film'); quad(u, 1.02 / this.view / t * 1.03); gl.uniform1f(u.uOn, f.air * (1 - (this.focus?.k || 0))); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.DEPTH_TEST); }
-    if (this.focus?.k > 0.01) { const u = use('edge'); gl.uniform2f(u.uShape, 1, 1); gl.uniform2f(u.uShift, 0, 0); gl.uniform1f(u.uOn, Math.min(1, this.focus.k * 1.25)); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ZERO, gl.SRC_ALPHA); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    if (this.focus?.k > 0.01) { const u = use('edge'); gl.uniform2f(u.uShape, 1, 1); gl.uniform2f(u.uShift, 0, 0); gl.uniform1f(u.uOn, Math.min(1, this.focus.k * 4)); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ZERO, gl.SRC_ALPHA); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     depth(true); gl.bindVertexArray(null);
   }
 }
