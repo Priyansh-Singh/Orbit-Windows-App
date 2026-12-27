@@ -407,6 +407,49 @@ const run = {
     await titleBarWorks('with the milestones moving');
     await stop();
   },
+  async planet() {
+    console.log('\nThe Planet tab');
+    seed({ tips: ['reminders', 'braindump', 'focus', 'mood', 'tray'] });
+    await ready();
+    const game = () => Object.entries(saved().game ?? {});
+    await check('Tasks have points', async () => {
+      await see('Orbit', /^\d+ of \d+ points$/);
+      await screenshot('points');
+    });
+    await check('A goal becomes a planet', async () => {
+      await click('Orbit', 'Planet');
+      await click('Orbit', 'Start my first planet');
+      await sleep(700);
+      await desk('type', { text: 'Learn the piano' });
+      await sleep(300);
+      await screenshot('new-goal');
+      await click('Orbit', 'Save');
+      await until('not saved to disk', () => game().some(([k, v]) => k.startsWith('goal/') && v.title === 'Learn the piano' && v.kind === 'planet' && v.word));
+      await see('Orbit', /^A secret world/);
+      await sleep(5000);
+      await screenshot('planet');
+    });
+    await check('Finishing something pays, and the first level brings a probe', async () => {
+      await click('Orbit', 'Plan');
+      await click('Orbit', 'Finish Write report');
+      await until('nothing was paid', () => game().some(([k]) => k.startsWith('earn/')));
+      await see('Orbit', 'Level up', 20_000);
+      await sleep(600);
+      await screenshot('level-up');
+    });
+    await check('The probe lands where you say, and what it finds stays', async () => {
+      await click('Orbit', 'Launch it');
+      await see('Orbit', 'Something bright', 40_000);
+      await screenshot('probe');
+      await click('Orbit', 'Something bright');
+      await until('the find was not saved', () => game().some(([k, v]) => k.startsWith('probe/') && v.k), 20_000);
+      await see('Orbit', 'It stays here for good.', 40_000);
+      await screenshot('found');
+      await click('Orbit', 'Nice');
+    });
+    await titleBarWorks('with a planet turning');
+    await stop();
+  },
   async quitOnClose() {
     console.log('\nWith "keep running in the tray" off');
     seed({ settings: { closeToTray: false } });

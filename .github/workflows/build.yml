@@ -3,8 +3,9 @@ name: Build Windows installer
 on:
   workflow_dispatch:
   pull_request:
+  # Branches that start with claude/ get a test build too. Only main publishes a release.
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
     paths-ignore:
       - "README.md"
 
