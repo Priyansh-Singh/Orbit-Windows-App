@@ -128,7 +128,6 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
           <button class="act" onClick={() => startTask(task, key)}><IconStart size={16} />Start task</button>
           <button class="act" onClick={() => (store.toggleSkip(task, key), status === 'skipped' || close())}>{status === 'skipped' ? <IconUndo size={16} /> : <IconNot size={16} />}{status === 'skipped' ? "Don't skip" : 'Skip task'}</button>
           <button class="act" onClick={() => setMoving(true)}><IconPlan size={16} />Reschedule</button>
-          <button class="act white" onClick={() => (status === 'done' || close(), finish(task, key))}>{status === 'done' ? <IconUndo size={15} /> : <IconCheck size={15} />}{status === 'done' ? 'Not done yet' : 'Done'}</button>
         </div>
         {task.subtasks.length > 0 && (
           <div class="scard pad stepbox">
@@ -151,6 +150,8 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
         <BreakItDown title={task.title} minutes={task.minutes} steps={task.subtasks}
           onAdd={(steps) => changeSteps((now) => [...now, ...steps])} onUndo={(ids) => changeSteps((now) => now.filter((s) => !ids.has(s.id)))} />
         {task.notes && <div class="scard pad notes">{task.notes}</div>}
+        {/* Always in reach, however long the card is. */}
+        <div class="donebar"><button class="act white" onClick={() => (status === 'done' || close(), finish(task, key))}>{status === 'done' ? <IconUndo size={15} /> : <IconCheck size={15} />}{status === 'done' ? 'Not done yet' : 'Done'}</button></div>
       </div>
       {lists && (
         <Menu at={lists} onClose={() => setLists(null)}>

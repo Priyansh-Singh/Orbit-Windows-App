@@ -472,6 +472,7 @@ const run = {
       await click('Orbit', 'Set up Gemini');
       await sleep(300);
       await desk('type', { text: 'made-up-key' });
+      await scrollTo('Orbit', 'Turn on Gemini');
       await click('Orbit', 'Turn on Gemini');
       // Nothing else gets past the web view's rules on which servers Orbit may talk to.
       await see('Orbit', /^Google didn't accept the key|^Gemini is busy/, 40_000);

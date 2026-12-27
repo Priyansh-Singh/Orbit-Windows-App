@@ -290,8 +290,6 @@ export function PlanetScreen() {
           <span class="plevel" title={`${level.have} of ${level.need} good days`}><Ring size={24} width={4} fraction={level.have / level.need} />Level {level.n}</span>
           {planet && probe === null && !flying && probes.length > 0 && planet.state !== 'asleep' && <button class="btn accent big plaunch" disabled={!ready} onClick={launch}><IconProbe size={16} />{probes.length === 1 ? 'Launch a probe' : `Launch a probe (${probes.length})`}</button>}
           {probe !== null && <button class="btn big plaunch" onClick={stop}><IconX size={13} />Not now</button>}
-          {probe !== null && spots > 0 && <div class="phint" role="status">Pick a spot. What’s there is a surprise.</div>}
-          {flying && !landed && <div class="phint" role="status">{flying} is on its way</div>}
           {landed && (
             <div class="phint found rise" role="status">
               <b class="serif">{landed.name}</b>
@@ -309,7 +307,7 @@ export function PlanetScreen() {
         {!planet ? <First /> : (
           <div class="ptitle">
             <h2 class="serif">{planet.title}</h2>
-            <p>{[planet.secret ? 'A secret world' : `${planet.name}, ${worldName(planet.world, true)}`, planet.state === 'asleep' ? `asleep since ${planet.ended ? shortDay(planet.ended) : 'a while'}` : `stage ${planet.stage} of 8`, planet.quiet ? 'quiet' : ''].filter(Boolean).join(' · ')}</p>
+            <p role={probe !== null || flying ? 'status' : undefined}>{probe !== null && spots > 0 ? 'Pick a spot. What’s there is a surprise.' : flying && !landed ? `${flying} is on its way` : [planet.secret ? 'A secret world' : `${planet.name}, ${worldName(planet.world, true)}`, planet.state === 'asleep' ? `asleep since ${planet.ended ? shortDay(planet.ended) : 'a while'}` : `stage ${planet.stage} of 8`, planet.quiet ? 'quiet' : ''].filter(Boolean).join(' · ')}</p>
           </div>
         )}
         {newest && planet && (

@@ -24,6 +24,12 @@ export function News() {
     else ui.set({ screen: 'planet', goal: { kind: 'planet' } });
   };
 
+  const open = !!(level || done || world);
+  // Something bigger to look at than what a task paid.
+  useEffect(() => {
+    if (open && ui.paid) ui.set({ paid: null });
+  }, [open]);
+
   if (level) {
     const keys = levels.map((n) => n.key);
     return (

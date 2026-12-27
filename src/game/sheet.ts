@@ -17,6 +17,8 @@ export interface SheetInput extends GameInput {
   focusMinutes?: Record<string, number>;
   /** What time it is, like "23:06". */
   clock?: string;
+  /** No device has points yet: the newest Orbit isn't installed, or hasn't synced. */
+  fresh?: boolean;
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -131,6 +133,7 @@ export function nightSheet(input: SheetInput): string {
     if (m && m.mood <= 1) low.push(plusDays(today, -i));
     else if (m) break;
   }
+  if (input.fresh) flags.push('His devices don’t have points yet: the newest Orbit isn’t installed, or hasn’t synced. Don’t mention points, planets or the bar in the card.');
   if (low.length >= 3) flags.push(`His mood has been low for ${low.length} check-ins in a row. Use kind "care": no coaching, kind words, and suggest talking to someone he trusts or a professional.`);
   else if (low[0] === today) flags.push('His mood is low today. Keep tomorrow light.');
   if (rough >= 3) flags.push(`${rough} rough days in a row. Use kind "gentle": a low bar, and one small thing for tomorrow.`);

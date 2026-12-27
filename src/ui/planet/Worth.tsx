@@ -123,12 +123,13 @@ export function Worth({ id, day, title, minutes, done }: { id: string; day: stri
         <IconFlag size={14} />
         <button class="btn link" aria-haspopup="menu" onClick={(e) => setGoals(under(e))}>{goalName(goal) ?? 'Not for a goal'}</button>
         {suggested && <button class="btn rounded" onClick={() => store.setGoal(id, suggested)}>For {goalName(suggested)}?</button>}
+        {!done && day <= today && !part && !some && <><span class="grow1" /><button class="btn link" onClick={() => setPart(true)}>I did part of it</button></>}
       </div>
-      {!done && day <= today && !part && (
+      {!done && day <= today && !part && some && (
         <div class="wrow">
-          {some && <span class="wpart">+{some.p} so far, for about {Math.round(some.part! * 100)}%</span>}
-          <button class="btn link" onClick={() => setPart(true)}>{some ? 'Change' : 'I did part of it'}</button>
-          {some && <button class="btn link" onClick={() => store.play({ do: 'unpart', day, id })}>Take back</button>}
+          <span class="wpart">+{some.p} so far, for about {Math.round(some.part! * 100)}%</span>
+          <button class="btn link" onClick={() => setPart(true)}>Change</button>
+          <button class="btn link" onClick={() => store.play({ do: 'unpart', day, id })}>Take back</button>
         </div>
       )}
       {part && <PartForm id={id} day={day} title={title} minutes={minutes} onClose={() => setPart(false)} />}

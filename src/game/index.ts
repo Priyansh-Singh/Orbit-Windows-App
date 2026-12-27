@@ -43,9 +43,18 @@ export function suggest(input: string, title: string): string {
   return suggestGoal(data, title) ?? '';
 }
 
+/** The records as the app would have them now, for a repository whose devices haven't caught up yet. */
+function upToDate<T extends GameInput>(input: string): T {
+  const data = JSON.parse(input) as T;
+  data.game = { ...(data.game ?? kept) };
+  apply(data.game, settle(data));
+  return data;
+}
+
 /** Everything the game master needs to know about today, as text. */
 export function sheet(input: string): string {
-  return nightSheet(JSON.parse(input) as SheetInput);
+  const game = (JSON.parse(input) as GameInput).game ?? kept;
+  return nightSheet({ ...upToDate<SheetInput>(input), fresh: !Object.keys(game).some((k) => k.startsWith('game/start/')) });
 }
 
 /** The whole price list, his own prices included: id -> name, points, minutes, why. */
@@ -58,7 +67,7 @@ export function kinds(input: string): string {
 export const same = (title: string): string => sameAs(title);
 
 /** The bar the app would pick for a day, and the lowest and highest one it allows. */
-export const bars = (input: string, day: string): string => JSON.stringify(barsFor(JSON.parse(input) as GameInput, day));
+export const bars = (input: string, day: string): string => JSON.stringify(barsFor(upToDate(input), day));
 
 /** A word for a new planet, so it's unlike any other. */
 export const word = (title: string, game = ''): string => freshWord(game ? (JSON.parse(game) as Record<string, unknown>) : kept, title);

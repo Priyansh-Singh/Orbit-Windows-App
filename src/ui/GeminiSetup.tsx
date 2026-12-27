@@ -43,7 +43,7 @@ export function GeminiConnect({ onDone, onCancel }: { onDone: () => void; onCanc
         <span class="hintline">In Google AI Studio, sign in and choose Create API key. It doesn't need a payment card. The key stays in Windows Credential Manager on this PC.</span>
       </label>
       <div class="hintline">
-        <b style={{ color: 'var(--fg)', fontWeight: 600 }}>What Google gets.</b> Orbit sends only what you ask about: the brain dump or photo to plan, with the names of your tags; the name, length and steps of a task you break down; the name of a goal it drafts; and what you wrote about a task you did part of. If you let it guess points, it also gets the name and length of each new task, and Claude's short guide to your prices. On the free tier, Google can use what you send to improve its products, and people there may read it. Leave out anything private.
+        <b style={{ color: 'var(--fg)', fontWeight: 600 }}>What Google gets.</b> Orbit sends only what you ask about: a brain dump or photo with the names of your tags, a task to break down, a goal to draft, or what you got done of a task. If you let it guess points, it also gets each new task's name and length, and Claude's short guide to your prices. On the free tier, Google can use what you send to improve its products, and people there may read it. Leave out anything private.
       </div>
       {problem && <div class="error" role="alert">{problem}</div>}
       <div class="row">
