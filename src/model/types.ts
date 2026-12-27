@@ -1,6 +1,7 @@
 // Orbit's data, in the same shape the iPhone app keeps it (Orbit/Model/Models.swift).
 // Values that go into sync records are decoded and encoded the way Swift's Codable does,
 // so the same record always reads back as the same JSON on every device.
+import { isGameKey } from '../game/rules';
 
 export type TimeOfDay = 'anytime' | 'morning' | 'afternoon' | 'evening';
 export const TIMES_OF_DAY: TimeOfDay[] = ['anytime', 'morning', 'afternoon', 'evening'];
@@ -177,6 +178,8 @@ export interface AppData {
   settings: AppSettings;
   /** What happened to each of Claude's suggestions: "<proposal id>/<task id>" -> added | dismissed. */
   proposals: Record<string, 'added' | 'dismissed'>;
+  /** The game's records by their sync key, like "earn/<day>|<task>": points, goals, probes (docs/game.md, game/rules.ts). */
+  game: Record<string, unknown>;
 }
 
 export interface Milestone {
@@ -492,6 +495,7 @@ export function emptyData(): AppData {
     dismissedTips: [],
     settings: { ...DEFAULT_SETTINGS },
     proposals: {},
+    game: {},
   };
 }
 
@@ -550,6 +554,7 @@ export function decodeAppData(v: unknown, today: string): AppData {
   for (const [key, value] of Object.entries(obj(o.proposals) ?? {})) {
     if (value === 'added' || value === 'dismissed') data.proposals[key] = value;
   }
+  for (const [key, value] of Object.entries(obj(o.game) ?? {})) if (isGameKey(key) && value !== null && value !== undefined) data.game[key] = value;
   return data;
 }
 

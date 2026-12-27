@@ -1,6 +1,7 @@
 // Sync format 2: one file per device, a time on every record, deletions written down.
 // The rules are in the iPhone repo's docs/sync-v2.md; this is a port of Orbit/Model/SyncV2.swift
 // and must give the same result from the same files.
+import { isGameKey } from '../game/rules';
 import { dayKey } from '../model/day';
 import {
   cloneData, decodeItem, decodeListRecord, decodeMood, decodeTask, defaultList, emptyData, encodeItem, encodeListRecord,
@@ -188,6 +189,7 @@ export function flatten(data: AppData): Record<string, Json> {
   for (const day of data.activeDays) out['active/' + day] = true;
   for (const days of data.unlockedMilestones) out[`milestone/${days}`] = true;
   for (const [key, decision] of Object.entries(data.proposals)) out['proposal/' + key] = decision;
+  for (const [key, value] of Object.entries(data.game)) out[key] = value as Json;
   return out;
 }
 
@@ -263,6 +265,8 @@ export function materialize(values: Record<string, Json>, counters: SyncCounters
       case 'proposal':
         if (value === 'added' || value === 'dismissed') out.proposals[rest] = value;
         break;
+      default:
+        if (isGameKey(key)) out.game[key] = value;
     }
   }
 
