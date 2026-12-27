@@ -4,7 +4,7 @@ import { addDays, dateFromKey, dayKey, isToday, monthName, startOfWeek, weekdayL
 import { draftForDay } from '../../model/draft';
 import { store } from '../../model/store';
 import { PlannerOrb } from '../art';
-import { IconEye, IconLeft, IconLists, IconMore, IconPlan, IconPlus, IconRight, IconSettings, IconSmile } from '../icons';
+import { IconDown, IconEye, IconLeft, IconLists, IconMore, IconPlan, IconPlus, IconRight, IconSettings, IconSmile, IconUp } from '../icons';
 import { Menu, under, type At } from '../menu';
 import { ui, useSubscribe, type PlanMode } from '../state';
 import { DayView } from './DayView';
@@ -39,9 +39,12 @@ function MoreMenu({ at, onClose }: { at: At; onClose: () => void }) {
   const act = (f: () => void) => () => (onClose(), f());
   const showing = store.settings.showCompleted;
   const grouping = store.settings.groupRoutines;
+  const { today } = store.game;
   return (
     <Menu at={at} onClose={onClose}>
       <button role="menuitem" onClick={act(() => ui.set({ reflect: dayKey(new Date()) }))}><IconSmile size={14} />Daily reflection</button>
+      {!today.resting && today.gain < 1 && !today.cut && <button role="menuitem" onClick={act(() => (store.play({ do: 'cut', day: today.day }), ui.say('Today’s bar is a third lower. The Planet tab has one small thing to start with.')))}><IconDown size={14} />Too much today</button>}
+      {!today.resting && !today.more && <button role="menuitem" onClick={act(() => (store.play({ do: 'more', day: today.day }), ui.say('There’s a challenge for you on the Planet tab')))}><IconUp size={14} />Give me more</button>}
       <button role="menuitem" onClick={act(() => store.updateSettings({ showCompleted: !showing }))}><IconEye size={14} />{showing ? 'Hide finished tasks' : 'Show finished tasks'}</button>
       <button role="menuitem" onClick={act(() => store.updateSettings({ groupRoutines: !grouping }))}><IconLists size={14} />{grouping ? 'Show every repeating task' : 'Group into routines'}</button>
       <hr />

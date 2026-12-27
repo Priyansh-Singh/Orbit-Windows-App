@@ -135,6 +135,8 @@ export interface AppSettings {
   /** Played when something is finished. */
   doneSound: 'off' | 'chime' | 'pop' | 'sparkle';
   appIcon: string;
+  /** Whether Gemini may guess points for new tasks, which sends it their names. Empty until someone has said. */
+  geminiPoints: '' | 'yes' | 'no';
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -157,6 +159,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   font: 'orbit',
   doneSound: 'chime',
   appIcon: 'full-orbit',
+  geminiPoints: '',
 };
 
 export interface AppData {

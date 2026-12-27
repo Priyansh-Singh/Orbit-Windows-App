@@ -12,6 +12,7 @@ import { focus } from '../../focus';
 import type { DayEvent } from '../../model/calendar';
 import { Check, EmojiBadge } from '../art';
 import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
+import { gemini } from '../../gemini';
 import { ui, useSubscribe } from '../state';
 import { finish, matches, openDetail, openMenu, Points } from './common';
 import { AskClaude, CheckInCard, Ring } from '../planet/parts';
@@ -241,6 +242,20 @@ function Tips() {
   );
 }
 
+/** Gemini could guess points for new tasks right away. It asks once, because that sends their names to Google. */
+function GuessPoints() {
+  useSubscribe(gemini);
+  if (!gemini.isOn || store.settings.geminiPoints || !store.game.unpriced.length) return null;
+  const say = (geminiPoints: 'yes' | 'no') => store.updateSettings({ geminiPoints });
+  return (
+    <section class="gcard onplan" aria-label="Points for new tasks">
+      <div class="ghead"><h2>Points for new tasks</h2></div>
+      <p>Gemini can guess them right away, until Claude has looked. Google then gets the name and length of each new task, and Claude’s short guide to your prices.</p>
+      <div class="gbtns left"><button class="btn rounded primary" onClick={() => say('yes')}>Let it guess</button><button class="btn rounded" onClick={() => say('no')}>No thanks</button></div>
+    </section>
+  );
+}
+
 /** How close today is to a good day. */
 function DayPoints() {
   const { today } = store.game;
@@ -277,6 +292,7 @@ export function DayView({ date }: { date: Date }) {
   return (
     <div class="scroll">
       <WeekStrip date={date} />
+      {isToday(date) && !ui.search.trim() && <GuessPoints />}
       {isToday(date) && !ui.search.trim() && <CheckInCard onPlan />}
       {isToday(date) && !ui.search.trim() && <LeftoversCard />}
       {isToday(date) && !ui.search.trim() && <Tips />}

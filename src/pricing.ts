@@ -1,4 +1,4 @@
-// A rough price for tasks that aren't on Claude's list, from Gemini when it's on, so nobody has to wait to start.
+// A rough price for tasks that aren't on Claude's list, from Gemini when that's allowed, so nobody has to wait to start.
 // Claude looks at them later: when asked, or at 11 PM (docs/game.md).
 import { gemini } from './gemini';
 import { store } from './model/store';
@@ -18,7 +18,7 @@ function title(id: string): { title: string; minutes: number } | undefined {
 
 async function look() {
   const client = gemini.client;
-  if (!client || busy || Date.now() < rest) return;
+  if (!client || store.settings.geminiPoints !== 'yes' || busy || Date.now() < rest) return;
   const { unpriced, prices } = store.game;
   const todo = unpriced
     .filter((id) => prices[id].by === 'guess')

@@ -91,7 +91,7 @@ export function Paid() {
   return (
     <div class="gpaid rise" role="status">
       <b>+{paid.p}</b>
-      <span>{paid.big ? 'A big day' : here ? (today.points >= today.bar ? 'That’s a good day ✨' : `${today.points} of ${today.bar} today`) : 'Points added'}</span>
+      <span>{paid.big ? 'A big day' : here ? (today.points >= today.bar ? 'That’s a good day ✨' : `${today.count === 1 ? 'and 2 for starting · ' : ''}${today.points} of ${today.bar} today`) : 'Points added'}</span>
       {!paid.felt && !paid.big && (
         <>
           <button class="btn rounded" title="It gave less than it took out of you" onClick={() => felt(1)}>Harder than that</button>

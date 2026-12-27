@@ -2,7 +2,7 @@
 // until each one has somewhere to go, or until you say not now.
 import { useState } from 'preact/hooks';
 import { addDays, dateFromKey, dayKey, duration, shortTitle } from '../../model/day';
-import type { Leftover } from '../../model/leftovers';
+import { askWhy, IN_THE_WAY, type Leftover } from '../../model/leftovers';
 import { store } from '../../model/store';
 import { EmojiBadge } from '../art';
 import { IconCheck, IconNot, IconPlan, IconTomorrow } from '../icons';
@@ -29,11 +29,12 @@ export function LeftoversCard() {
   );
 }
 
-function Row({ item, onAnotherDay }: { item: Leftover; onAnotherDay: () => void }) {
+function Row({ item, ask, onAnotherDay }: { item: Leftover; ask: boolean; onAnotherDay: () => void }) {
   const { task, key } = item;
   const today = dayKey(new Date());
   const go = (day: string) => store.carryOver([item], day);
   return (
+    <>
     <div class="leftrow">
       <EmojiBadge emoji={task.emoji} color={task.color} size={34} />
       <span class="tt">
@@ -48,6 +49,13 @@ function Row({ item, onAnotherDay }: { item: Leftover; onAnotherDay: () => void 
         <button class="btn icon" aria-label={`Let ${task.title} go`} title="Let it go" onClick={() => store.toggleSkip(task, key)}><IconNot size={14} /></button>
       </span>
     </div>
+    {ask && (
+      <div class="leftwhy">
+        <span>What got in the way?</span>
+        {IN_THE_WAY.map((why) => <button key={why} class="chip" onClick={() => store.play({ do: 'block', day: key, id: task.id, v: why.toLowerCase() })}>{why}</button>)}
+      </div>
+    )}
+    </>
   );
 }
 
@@ -56,6 +64,7 @@ export function LeftoversDialog() {
   const [moving, setMoving] = useState<Leftover | null>(null);
   const [day, setDay] = useState(dayKey(addDays(new Date(), 2)));
   const left = store.leftovers;
+  const why = askWhy(left, store.data.game);
   const close = () => ui.set({ leftovers: false });
   if (moving) {
     const send = () => (store.carryOver([moving], day), setMoving(null));
@@ -76,7 +85,7 @@ export function LeftoversDialog() {
         {left.length ? (
           <>
             <div class="muted">Things move. Bring along what still matters, and let the rest go.</div>
-            <div class="scard rows leftrows">{left.map((l) => <Row key={l.task.id} item={l} onAnotherDay={() => setMoving(l)} />)}</div>
+            <div class="scard rows leftrows">{left.map((l) => <Row key={l.task.id} item={l} ask={l === why} onAnotherDay={() => setMoving(l)} />)}</div>
             <div class="row" style={{ justifyContent: 'space-between' }}>
               <button class="btn big" onClick={() => left.forEach((l) => store.toggleSkip(l.task, l.key))}>Let them all go</button>
               <button class="btn big primary" onClick={() => (store.carryOver(left, dayKey(new Date())), close(), ui.say(`Moved ${things(left.length)} to today`))}>Move all to today</button>

@@ -100,11 +100,16 @@ function GeminiGroup() {
           <IconSpark size={18} />
           <div class="sl">
             <b>{gemini.isOn ? 'Gemini is on' : 'Plan with Gemini'}</b>
-            <small>{gemini.isOn ? 'It plans your brain dumps and breaks tasks down. Only those are sent to Google.' : "Google's AI plans your brain dumps and breaks tasks into tiny steps, with your own free key."}</small>
+            <small>{gemini.isOn ? 'It plans your brain dumps, drafts goals and breaks tasks down. Only what you ask it about is sent to Google.' : "Google's AI plans your brain dumps and breaks tasks into tiny steps, with your own free key."}</small>
           </div>
           <button class={`btn ${gemini.isOn ? '' : 'primary'}`} aria-label={gemini.isOn ? 'Change the Gemini key' : 'Set up Gemini'} onClick={() => setConnecting(true)}>{gemini.isOn ? <><IconKey size={13} />Change key</> : 'Set up'}</button>
           {gemini.isOn && <button class="btn danger" aria-label="Turn off Gemini" title="Turns Gemini off and forgets the key" onClick={() => void gemini.turnOff()}>Turn off</button>}
         </div>
+      )}
+      {gemini.isOn && !connecting && (
+        <Row title="Guess points for new tasks" sub="Sends Google the name and length of each new task that isn't on the price list, without asking each time. Claude checks the guesses later.">
+          <Toggle on={store.settings.geminiPoints === 'yes'} label="Guess points for new tasks" onChange={(v) => store.updateSettings({ geminiPoints: v ? 'yes' : 'no' })} />
+        </Row>
       )}
     </div>
   );
@@ -151,6 +156,7 @@ export function SettingsScreen() {
   const [startup, setStartup] = useState(s.launchAtLogin);
   const [shortcutFailed, setShortcutFailed] = useState(quickAddShortcut.taken);
   const [resetting, setResetting] = useState(false);
+  const [clearing, setClearing] = useState(false);
   useEffect(() => {
     void appVersion().then(setVersion);
     void isLaunchAtLogin().then(setStartup).catch(() => {});
@@ -240,6 +246,7 @@ export function SettingsScreen() {
           <div class="sgroup">
             <h3>Start over</h3>
             <Row title="Replay the intro" sub="Pick routines and lists again. What you have stays."><button class="btn" onClick={() => ui.set({ intro: true, screen: 'plan' })}><IconSpark size={13} />Replay</button></Row>
+            <Row title="Clear points and planets" sub="Points, goals, planets and what Claude wrote about them. Your tasks and lists stay."><button class="btn danger" onClick={() => setClearing(true)}><IconTrash size={13} />Clear</button></Row>
             <Row title="Reset everything" sub="Erases all tasks, lists and streaks on this PC."><button class="btn danger" onClick={() => setResetting(true)}><IconTrash size={13} />Reset</button></Row>
           </div>
 
@@ -249,6 +256,11 @@ export function SettingsScreen() {
           </div>
         </div>
       </div>
+      {clearing && (
+        <Confirm title="Clear points and planets?" action="Clear points, goals and planets" onClose={() => setClearing(false)}
+          text="Points, levels, goals, planets and what Claude wrote about them go away, on every device that syncs. Your tasks and lists stay."
+          onConfirm={() => (store.clearGame(), ui.say('Cleared. Today starts from nothing.'))} />
+      )}
       {resetting && (
         <Confirm title="Reset everything?" action="Erase all tasks, lists and streaks" onClose={() => setResetting(false)}
           text={engine.target ? `This can't be undone. Sync turns off first, so the copy in ${engine.repoName} stays.` : "This can't be undone."}

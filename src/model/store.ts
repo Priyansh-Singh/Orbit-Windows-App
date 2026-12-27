@@ -724,6 +724,11 @@ export class AppStore {
   }
 
   /** Erases every task, list and streak on this PC. Turn sync off first, or this would be synced too. */
+  /** Forgets points, goals and planets, here and on every synced device. */
+  clearGame() {
+    this.mutate((d) => (d.game = {}));
+  }
+
   async resetEverything() {
     const settings = { ...this.data.settings };
     this.data = { ...emptyData(), settings };
