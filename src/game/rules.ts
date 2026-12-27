@@ -907,6 +907,9 @@ function bestThing(book: Book, day: string): string {
 }
 
 /** Which goal a new task probably belongs to: the one a task like it belonged to before, or one that shares its words. */
+/** Words that many goals share, so they say less about which one it is. */
+const PLAIN = new Set(words('read write finish learn make study work start pass build plan prepare complete improve practice book more good better week month year days time with from into this that'));
+
 export function suggestGoal(input: GameInput, title: string): string | undefined {
   const book = new Book(input);
   const on = new Map([...book.all('goal')].filter(([id, g]) => rec(g) && !book.has('end', id) && rec(g)!.kind !== 'comet').map(([id, g]) => [id, rec(g)!]));
@@ -919,7 +922,7 @@ export function suggestGoal(input: GameInput, title: string): string | undefined
   let best: string | undefined;
   let top = 0;
   for (const [id, g] of on) {
-    const shared = words(text(g.title)).filter((w) => w.length > 3 && mine.has(w)).length + (g.kind === 'moon' ? 0.5 : 0);
+    const shared = words(text(g.title)).reduce((n, w) => (w.length > 3 && mine.has(w) ? n + (PLAIN.has(w) ? 0.6 : 1) : n), 0) + (g.kind === 'moon' ? 0.5 : 0);
     if (shared >= 1 && shared > top) {
       top = shared;
       best = id;

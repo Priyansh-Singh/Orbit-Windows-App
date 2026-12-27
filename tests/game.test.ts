@@ -366,6 +366,11 @@ describe('goals', () => {
     expect(suggestGoal(p.input, 'Read torts')).toBe('G');
     expect(suggestGoal(p.input, 'Draft the memorial')).toBe('M');
     expect(suggestGoal(p.input, 'Buy milk')).toBeUndefined();
+    // A word like "read" says little when another goal's own word is there too.
+    p.do({ do: 'goal', id: 'B', goal: { title: 'Read 12 books', kind: 'moon', made: D } });
+    p.do({ do: 'goal', id: 'T', goal: { title: 'Write my thesis', kind: 'moon', of: 'G', made: D } });
+    expect(suggestGoal(p.input, 'Read a paper for my thesis')).toBe('T');
+    expect(suggestGoal(p.input, 'Read before bed')).toBe('B');
   });
 });
 

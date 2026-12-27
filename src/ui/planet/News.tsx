@@ -38,7 +38,7 @@ export function News() {
           <span class="glevel serif">{level.n}</span>
           <h2 class="serif">Level up</h2>
           <p>{g.today.points ? `You reached level ${level.n} with ${g.today.points} points today.` : `You reached level ${level.n}.`}</p>
-          <div class="gprobe"><IconProbe size={34} /><span><b class="serif">You earned {levels.length > 1 ? `${levels.length} probes` : 'a probe'}</b><small>{planet ? 'What it brings stays on your planet for good.' : levels.length > 1 ? 'They need a planet to fly to. A long goal makes one.' : 'It needs a planet to fly to. A long goal makes one.'}</small></span></div>
+          <div class="gprobe"><IconProbe size={34} /><span><b class="serif">You earned {levels.length > 1 ? `${levels.length} probes` : 'a probe'}</b><small>{planet ? `What ${levels.length > 1 ? 'they bring' : 'it brings'} stays on your planet for good.` : levels.length > 1 ? 'They need a planet to fly to. A long goal makes one.' : 'It needs a planet to fly to. A long goal makes one.'}</small></span></div>
           <button class="btn accent big" onClick={() => send(keys)}>{planet ? 'Launch it' : 'Start a planet'}</button>
           <button class="btn link" onClick={() => seen(...keys)}>Keep it for later</button>
         </div>

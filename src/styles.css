@@ -959,6 +959,7 @@ html[data-theme='light'] .evblk { background: color-mix(in srgb, var(--ev) 38%, 
 .moon { flex: none; display: block; }
 .moon .dark { fill: var(--pill); } .moon .lit { fill: #f0d9a8; } .moon .rim { stroke: rgba(var(--fg-rgb),.14); stroke-width: 1; }
 html[data-theme='light'] .moon .dark { fill: #e8e3f2; } html[data-theme='light'] .moon .lit { fill: #f3cf8f; }
+.moon .crater { fill: #c9a768; opacity: .42; } html[data-theme='light'] .moon .crater { fill: #dda95b; }
 .moon.asleep { filter: saturate(.2); opacity: .7; }
 .psky { padding: 6px 20px 14px; }
 .psky h2 { margin: 0 0 8px; font-size: 19px; font-weight: 400; text-align: center; }

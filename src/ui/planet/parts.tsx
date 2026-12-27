@@ -32,6 +32,9 @@ export function Ring({ size, fraction, width = 5, children }: { size: number; fr
 }
 
 /** A moon as full as its goal is: crescent, half, full. */
+/** Where a moon's craters are and how big, on a square of 32. */
+const CRATERS = [[11.8, 11, 2.7], [19.1, 8.7, 1.4], [21.2, 16, 3.3], [14.2, 18.6, 1.7], [17.3, 24.1, 2.1], [8.5, 17.3, 1.2]];
+
 export function MoonIcon({ progress, size = 30, asleep = false }: { progress: number; size?: number; asleep?: boolean }) {
   const p = Math.max(0, Math.min(100, progress)) / 100;
   const r = 13;
@@ -41,7 +44,22 @@ export function MoonIcon({ progress, size = 30, asleep = false }: { progress: nu
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" class={`moon ${asleep ? 'asleep' : ''}`}>
       <circle cx="16" cy="16" r="13" class="dark" />
       {p > 0.01 && <path d={lit} class="lit" />}
-      <circle cx="16" cy="16" r="13" fill="none" class="rim" />
+      {/* Up close there's more to see. */}
+      {p > 0.01 && size > 60 && (
+        <>
+          <defs>
+            <clipPath id="moon-lit"><path d={lit} /></clipPath>
+            <radialGradient id="moon-light" cx=".66" cy=".28" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".5" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+            <radialGradient id="moon-shade" cx=".6" cy=".36" r=".74"><stop offset=".48" stop-color="#c98a48" stop-opacity="0" /><stop offset="1" stop-color="#c98a48" stop-opacity=".42" /></radialGradient>
+          </defs>
+          <g clip-path="url(#moon-lit)">
+            {CRATERS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} class="crater" />)}
+            <circle cx="16" cy="16" r="13" fill="url(#moon-light)" />
+            <circle cx="16" cy="16" r="13" fill="url(#moon-shade)" />
+          </g>
+        </>
+      )}
+      <circle cx="16" cy="16" r="13" fill="none" class="rim" style={size > 60 ? { strokeWidth: 0.3 } : undefined} />
     </svg>
   );
 }

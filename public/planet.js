@@ -1098,7 +1098,7 @@ window.OrbitPlanet = (() => {
   const options = (everywhere) => {
     const list = mine(), r = luck([hash(key())[0], list.reduce((a, f) => a + f.n, 0) * 7 + Math.floor(everywhere ? 0 : yaw * 5) + 1]), mix = (l) => l.map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), has = (k) => list.find((f) => f.k === k), out = [], sky = mix(Object.keys(KINDS).filter((k) => KINDS[k].sky && (has(k)?.n ?? 0) < 3)), seen = (d) => { if (everywhere) return true; const v = planet.project(d).v; return v[2] > 0.48 && v[1] > -0.55 && v[1] < 0.72; }, yours = (k) => 'Your ' + KINDS[k].short.toLowerCase(), hidden = !awake();
     const heaven = (k, x) => ({ k, sky: true, place: 'sky', d: k === 'aurora' ? [0, 1, 0] : toPlanet(norm([x, 0.66, 0.42])), up: has(k), label: has(k) ? yours(k) : PLACES.sky(genes) });
-    if (young()) return sky.slice(0, 3).map((k, i) => ({ ...heaven(k, 0), d: toPlanet(norm([[-0.6, 0.62, 0.05][i], [0.35, 0.2, -0.55][i], 0.5])), label: 'Something bright' }));
+    if (young()) return sky.slice(0, 3).map((k, i) => ({ ...heaven(k, 0), d: toPlanet(norm([[-0.6, 0.62, 0.05][i], [0.35, 0.2, -0.55][i], 0.5])), label: has(k) ? yours(k) : ['Something bright', 'A faint flicker', 'Something drifting by'][i] }));
     const B = reader(), h = planet.survey(), again = (f) => ({ k: f.k, d: f.d, up: f, place: f.p || 'flat', zone: genes.zones[h.zone(f.d)], label: hidden ? 'Something asleep' : yours(f.k) });
     // Far enough apart on the screen to tap one and not the other, with room for what's written under it.
     const apart = (d, up, dx, dy) => { const a = spotAt(d, up), q = out.map((o) => spotAt(o.d, o.sky)); return everywhere || q.every((b) => Math.abs(a[0] - b[0]) > dx || Math.abs(a[1] - b[1]) > dy); };
