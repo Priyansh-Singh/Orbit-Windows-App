@@ -66,6 +66,7 @@ export function PlanetFrame({ planet, from, api, onMessage }: { planet: PlanetVi
   return (
     <>
       <iframe ref={frame} class={`pframe ${here ? 'here' : ''}`} src="planet.html" title="Your planet" />
+      {!here && !failed && <div class="pwait" role="status"><i /><span>Coming into view…</span></div>}
       {failed && <div class="pnone">This PC can't draw the planet. It keeps growing all the same.</div>}
     </>
   );
