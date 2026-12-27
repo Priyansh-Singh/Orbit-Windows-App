@@ -144,7 +144,7 @@ function Finds({ planet, api }: { planet: PlanetView; api: { current: PlanetApi 
         const asleep = planet.secret && !FINDS[f.k]?.[4];
         return (
           <button class="grow gopen" key={f.k} onClick={() => api.current?.look(f.k)}>
-            <span class={`gfind ${asleep ? 'asleep' : ''}`}>{asleep ? 'z' : f.n}</span>
+            <span class={`gfind ${asleep ? 'asleep' : ''}`}>{asleep ? 'z' : <PlanetPicture planet={planet} look={f} size={40} />}</span>
             <span><b>{asleep ? 'Something is asleep here' : findName(f)}</b><small>{f.from ? `The week of “${f.from}”` : 'Found'}, {shortDay(f.day)}</small></span>
             {f.n > 1 && !asleep && <em>size {f.n} of 3</em>}
           </button>

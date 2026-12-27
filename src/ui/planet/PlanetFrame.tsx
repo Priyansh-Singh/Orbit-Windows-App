@@ -9,7 +9,7 @@ export interface PlanetApi {
   look(kind: string): void;
   back(): void;
   pause(on: boolean): void;
-  picture(o: { id: string; word: string; grown: number; finds: Find[]; quiet: boolean; size: number }): void;
+  picture(o: { id: string; word: string; grown: number; finds: Find[]; quiet: boolean; size: number; look?: string }): void;
 }
 export type PlanetMessage =
   | { type: 'ready' | 'drawn' | 'failed' | 'free' }
@@ -71,15 +71,15 @@ export function PlanetFrame({ planet, from, api, onMessage }: { planet: PlanetVi
   );
 }
 
-/** A planet as a small still picture. */
-export function PlanetPicture({ planet, size }: { planet: PlanetView; size: number }) {
-  const key = pictureKey(planet);
+/** A planet as a small still picture, or a close one of something that was found on it. */
+export function PlanetPicture({ planet, size, look }: { planet: PlanetView; size: number; look?: Find }) {
+  const key = look ? `${planet.word}|${Math.round(planet.grown / 10)}|${look.k}${look.n}` : pictureKey(planet);
   const [, redraw] = useState(0);
   useEffect(() => {
     if (pictures.has(key)) return;
     const seen = (e: Event) => (e as CustomEvent).detail === key && redraw((n) => n + 1);
     window.addEventListener('orbit-picture', seen);
-    const go = () => painter?.picture({ id: key, word: planet.word, grown: planet.grown, finds: planet.finds, quiet: planet.quiet, size: 200 });
+    const go = () => painter?.picture({ id: key, word: planet.word, grown: planet.grown, finds: planet.finds, quiet: planet.quiet, size: 240, ...(look ? { look: look.k } : {}) });
     if (!waiting.has(key)) {
       waiting.set(key, [go]);
       go();
