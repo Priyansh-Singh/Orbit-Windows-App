@@ -1,4 +1,4 @@
-// Claude's price list for Priyansh: what everyday things take out of you, from 1 to 10.
+// The price list Claude starts from: what everyday things take out of you, from 1 to 10. Your own prices go on top of it (`type/<id>` in the game's records).
 // id | name | minutes of a normal sitting | points for that | how: "~" grows with the length, "=" stays the same, "!" can fill a whole day | why | words that match a title
 export const GROUPS: Record<string, string> = {
 'Getting ready': `

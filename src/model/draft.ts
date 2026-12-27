@@ -25,6 +25,8 @@ export interface EntryDraft {
   tags: string[];
   /** Starts the focus timer by itself at the start time. */
   autoStart: boolean;
+  /** The goal it's for. Undefined: nobody has said, so what's there stays as it is. */
+  goal?: string | null;
 }
 
 const blank = (): EntryDraft => ({
@@ -98,17 +100,21 @@ export function draftToItem(d: EntryDraft): TodoItem {
 /** Saves the draft where it belongs now, taking it out of where it was. */
 export function saveDraft(d: EntryDraft, store: AppStore = appStore): PlanTask | undefined {
   if (!d.title.trim()) return undefined;
+  // It may move from a list to a day, or back. Its price and its goal go with it.
+  const from = d.source.kind === 'task' ? d.source.task.id : d.source.kind === 'item' ? d.source.item.id : undefined;
   if (d.listId) {
     const item = draftToItem(d);
     if (d.source.kind === 'item') store.saveItem(item, d.source.listId, d.listId);
-    else store.putItem(item, d.listId);
+    else store.putItem(item, d.listId, from);
     if (d.source.kind === 'task') store.deleteTask(d.source.task);
+    store.setGoal(item.id, d.goal);
     return undefined;
   }
   const task = draftToTask(d);
   if (d.source.kind === 'task') store.updateTask(task);
-  else store.addTask(task);
+  else store.addTask(task, from);
   if (d.source.kind === 'item') store.deleteItem(d.source.item.id, d.source.listId);
+  store.setGoal(task.id, d.goal);
   return task;
 }
 

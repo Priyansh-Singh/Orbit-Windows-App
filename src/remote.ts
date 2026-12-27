@@ -21,7 +21,7 @@ export type Command =
   | { type: 'task.focus'; id: string; key: string }
   | { type: 'quick.add'; text: string; target: 'plan' | 'list' }
   | { type: 'mood.set'; mood: number; key: string }
-  | { type: 'show'; screen?: 'plan' | 'lists' | 'focus' | 'progress' | 'settings' }
+  | { type: 'show'; screen?: 'plan' | 'lists' | 'focus' | 'planet' | 'progress' | 'settings' }
   | { type: 'quickAdd' }
   /** A reminder or check-in pop-up went away, so the next one can show. */
   | { type: 'toast.closed' }

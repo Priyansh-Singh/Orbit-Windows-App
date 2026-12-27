@@ -4,8 +4,9 @@ import type { Spot } from '../model/arrange';
 import type { EntryDraft } from '../model/draft';
 import type { EventRequest } from './plan/Events';
 import type { PlanTask } from '../model/types';
+import type { GoalView } from '../game/rules';
 
-export type Screen = 'plan' | 'lists' | 'focus' | 'progress' | 'settings';
+export type Screen = 'plan' | 'lists' | 'focus' | 'planet' | 'progress' | 'settings';
 export type PlanMode = 'day' | 'week' | 'month';
 
 export interface MenuRequest {
@@ -30,6 +31,19 @@ export interface RetimeRequest {
   y: number;
 }
 
+/** The goal page: a goal to change, or what a new one starts as. */
+export interface GoalRequest {
+  goal?: GoalView;
+  kind?: GoalView['kind'];
+  of?: string;
+}
+
+/** Something that was just ticked off: what it paid, and was it harder than that? */
+export interface PaidRequest {
+  id: string;
+  key: string;
+}
+
 class UIState {
   screen: Screen = 'plan';
   planMode: PlanMode = 'day';
@@ -52,24 +66,34 @@ class UIState {
   /** Playing the intro again from Settings. */
   intro = false;
   burst = 0;
+  /** Making or changing a goal. */
+  goal: GoalRequest | null = null;
+  /** The goal whose card is open. */
+  goalCard: string | null = null;
+  /** The planet in front on the Planet tab. */
+  planetId: string | null = null;
+  /** A probe is on its way out: the Planet tab shows where it can land as soon as it's open. */
+  launch = false;
+  paid: PaidRequest | null = null;
   listId: string | null = null;
   toast: string | null = null;
   private listeners = new Set<() => void>();
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private paidTimer: ReturnType<typeof setTimeout> | undefined;
 
   subscribe(l: () => void) {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }
 
-  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'retime' | 'event' | 'leftovers' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast'>>) {
+  set(change: Partial<Pick<UIState, 'screen' | 'planMode' | 'cursor' | 'search' | 'editor' | 'quick' | 'brainDump' | 'menu' | 'detail' | 'retime' | 'event' | 'leftovers' | 'reflect' | 'intro' | 'burst' | 'listId' | 'toast' | 'goal' | 'goalCard' | 'planetId' | 'launch' | 'paid'>>) {
     Object.assign(this, change);
     for (const l of this.listeners) l();
   }
 
   /** Whether something is open on top of the screen, so its shortcuts should stay quiet. */
   get covered(): boolean {
-    return !!(this.editor || this.quick || this.brainDump || this.menu || this.detail || this.retime || this.leftovers || this.reflect || document.querySelector('.scrim, .menu'));
+    return !!(this.editor || this.quick || this.brainDump || this.menu || this.detail || this.retime || this.leftovers || this.reflect || this.goal || this.goalCard || document.querySelector('.scrim, .menu'));
   }
 
   private burstTimer: ReturnType<typeof setTimeout> | undefined;
@@ -79,6 +103,13 @@ class UIState {
     // Take the confetti away once it has fallen, so nothing is left floating over the text.
     clearTimeout(this.burstTimer);
     this.burstTimer = setTimeout(() => this.set({ burst: 0 }), 4500);
+  }
+
+  /** Shows what a finished task paid, for a few seconds. */
+  showPaid(id: string, key: string) {
+    clearTimeout(this.paidTimer);
+    this.set({ paid: { id, key } });
+    this.paidTimer = setTimeout(() => this.set({ paid: null }), 8000);
   }
 
   /** A short line at the bottom of the window, for things like "Moved to tomorrow". */

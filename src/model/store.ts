@@ -3,12 +3,14 @@
 import { readFile, writeFile } from '../bridge';
 import { guessEmoji, guessMinutes, LIST_TEMPLATES, type CatalogItem } from './catalog';
 import { changesTime, placed, taskOrder, type Spot } from './arrange';
+import { act, breaks, priceOf, settle, suggestGoal, view, type Action, type Changes, type GameInput, type GameView, type Idea, type Price, type Rec } from '../game/rules';
+import { sameAs } from '../game/match';
 import { carriedTo, leftovers, type Leftover } from './leftovers';
 import { addDays, dateFromKey, dayKey, isToday, minuteOfDay, weekday } from './day';
 import { currentStreak } from './streaks';
 import {
   cloneData, decodeAppData, emptyData, isoNow, MILESTONES, newId, PRIORITY_RANK, type AppData, type AppSettings, type Milestone,
-  type MoodEntry, type PlanTask, type Priority, type TaskStatus, type TimeOfDay, type TodoItem,
+  type MoodEntry, type PlanTask, type Priority, type TaskStatus, type TimeOfDay, type TodoItem, TIMES_OF_DAY, timeOfDayFromMinute,
 } from './types';
 
 export const DATA_FILE = 'orbit-data.json';
@@ -50,6 +52,7 @@ export class AppStore {
       }
     }
     this.loaded = true;
+    if (this.data.onboarded) this.settleGame();
     this.notify();
   }
 
@@ -75,8 +78,9 @@ export class AppStore {
     await writeFile(DATA_FILE, JSON.stringify(this.data)).catch((e) => console.error('save failed', e));
   }
 
-  private mutate(change: (d: AppData) => void) {
+  private mutate(change: (d: AppData) => void, ticked = false) {
     change(this.data);
+    if (this.data.onboarded) this.settleGame(ticked);
     this.changeCount++;
     this.scheduleSave();
     this.notify();
@@ -86,8 +90,12 @@ export class AppStore {
   /** Replaces the data with a copy merged from the sync repository. */
   applySynced(next: AppData) {
     this.data = next;
+    // What came in may mean something new here, like points for a task that was ticked on an older Orbit.
+    const more = next.onboarded && this.settleGame();
+    if (more) this.changeCount++;
     this.scheduleSave();
     this.notify();
+    if (more) this.onLocalChange?.();
   }
 
   /** Child windows show the main window's data but never save it; they send commands instead. */
@@ -103,6 +111,142 @@ export class AppStore {
     this.notify();
   }
 
+  // MARK: The game (src/game/rules.ts, docs/game.md)
+
+  private looked?: { version: number; day: string; view: GameView };
+
+  gameInput(d = this.data): GameInput {
+    return { today: dayKey(new Date()), tasks: d.tasks, status: d.status, lists: d.lists, moods: d.moods, game: d.game };
+  }
+
+  /** Points, planets, probes and the rest, as they are now. */
+  get game(): GameView {
+    const day = dayKey(new Date());
+    if (this.looked?.version !== this.version || this.looked.day !== day) this.looked = { version: this.version, day, view: view(this.gameInput()) };
+    return this.looked.view;
+  }
+
+  private static write(d: AppData, changes: Changes) {
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) delete d.game[key];
+      else d.game[key] = value;
+    }
+  }
+
+  /** Writes down what follows from the last change: points for what's ticked, levels, stages. True if there was anything. */
+  private settleGame(ticked = false): boolean {
+    const changes = settle(ticked ? { ...this.gameInput(), now: minuteOfDay(new Date()) } : this.gameInput());
+    AppStore.write(this.data, changes);
+    return Object.keys(changes).length > 0;
+  }
+
+  /** Something the person does in the game, like sending a probe. */
+  play(...actions: Action[]) {
+    this.mutate((d) => {
+      for (const a of actions) AppStore.write(d, act(this.gameInput(d), a));
+    });
+  }
+
+  /** Saves goals just as they are in the form: what was taken out there goes from the record too. */
+  saveGoals(goals: { id: string; goal: Rec }[]) {
+    this.mutate((d) => {
+      for (const { id, goal } of goals) d.game[`goal/${id}`] = goal;
+    });
+  }
+
+  goalOf(id: string): string | undefined {
+    const goal = this.data.game[`link/${id}`];
+    return typeof goal === 'string' && this.data.game[`goal/${goal}`] ? goal : undefined;
+  }
+
+  /** Ties a task to a goal, or unties it with null. */
+  setGoal(id: string, goal: string | null | undefined) {
+    if (goal !== undefined && goal !== (this.goalOf(id) ?? null)) this.play({ do: 'link', task: id, goal });
+  }
+
+  /** A small task for a day, with nothing but its name. */
+  addSimple(title: string, day: string, minutes: number, goal?: string): PlanTask {
+    const clean = title.trim();
+    const task: PlanTask = {
+      id: newId(), title: clean, emoji: guessEmoji(clean), color: [...clean].length % 10, minutes, timeOfDay: 'anytime',
+      repeatDays: [], date: day, startDate: day, excludedDates: [], notes: '', subtasks: [], createdAt: isoNow(),
+    };
+    this.mutate((d) => {
+      d.tasks.push(task);
+      if (goal) d.game[`link/${task.id}`] = goal;
+    });
+    return task;
+  }
+
+  /** Does what an idea from the check-in says, and answers with what happened. */
+  takeIdea(day: string, idea: Idea): string {
+    const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const isKey = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const whole = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : undefined);
+    const part = (v: unknown) => TIMES_OF_DAY.find((t) => t === v);
+    const today = dayKey(new Date());
+    let said = 'Done ✨';
+    if (idea.add && text(idea.add.title)) {
+      const a = idea.add;
+      const title = text(a.title);
+      const on = isKey(a.day) && a.day >= today ? a.day : today;
+      const start = whole(a.start, 0, 1439);
+      const task: PlanTask = {
+        id: newId(), title, emoji: text(a.emoji) || guessEmoji(title), color: [...title].length % 10, minutes: whole(a.minutes, 1, 600) ?? guessMinutes(title),
+        timeOfDay: start !== undefined ? timeOfDayFromMinute(start) : part(a.tod) ?? 'anytime', repeatDays: [], date: on, startDate: on, excludedDates: [], notes: text(a.notes),
+        subtasks: (Array.isArray(a.steps) ? a.steps : []).map(text).filter(Boolean).slice(0, 12).map((t) => ({ id: newId(), title: t })), createdAt: isoNow(),
+      };
+      if (start !== undefined) task.startMinute = start;
+      this.mutate((d) => {
+        d.tasks.push(task);
+        if (text(a.goal) && d.game[`goal/${text(a.goal)}`]) d.game[`link/${task.id}`] = text(a.goal);
+        const p = whole(a.p, 1, 10);
+        if (p) d.game[`price/${task.id}`] = { p, by: 'claude', why: text(a.why), t: sameAs(title), m: task.minutes };
+      });
+      said = on === today ? 'Added to today' : on === dayKey(addDays(new Date(), 1)) ? 'Added to tomorrow' : 'Added to your plan';
+    } else if (idea.change) {
+      const c = idea.change;
+      const task = this.task(text(c.task));
+      if (!task) said = 'That task is gone already';
+      else {
+        const from = isKey(c.day) ? c.day : task.date ?? today;
+        const to = isKey(c.to) && c.to >= today ? c.to : from;
+        if (c.drop === true) {
+          if (this.statusOf(task, from) !== 'skipped') this.toggleSkip(task, from);
+          said = 'Skipped';
+        } else {
+          const start = c.start === null ? null : whole(c.start, 0, 1439);
+          const minutes = whole(c.minutes, 1, 600);
+          const spot: Spot = { timeOfDay: typeof start === 'number' ? timeOfDayFromMinute(start) : part(c.tod) ?? task.timeOfDay, ...(typeof start === 'number' ? { startMinute: start } : start === undefined && !part(c.tod) && task.startMinute !== undefined ? { startMinute: task.startMinute } : {}) };
+          if (task.repeatDays.length) this.takeOut({ ...placed(structuredClone(task), spot), ...(minutes ? { minutes } : {}) }, from, to);
+          else this.place(minutes ? { ...task, minutes } : task, from, spot, { to });
+          said = to === from ? 'Changed' : 'Moved';
+        }
+      }
+    }
+    this.play({ do: 'idea', day, id: idea.id, v: 'taken' });
+    return said;
+  }
+
+  /** What something would be worth, before it's a task. */
+  priceOf(title: string, minutes: number): Price {
+    return priceOf(this.data.game, title, minutes);
+  }
+
+  suggestGoal(title: string): string | undefined {
+    return title.trim() ? suggestGoal(this.gameInput(), title) : undefined;
+  }
+
+  /** A copy of a task keeps its price and its goal. */
+  private static inherit(d: AppData, from: string, to: string) {
+    for (const kind of ['price', 'link', 'moved']) if (d.game[`${kind}/${from}`] !== undefined) d.game[`${kind}/${to}`] = structuredClone(d.game[`${kind}/${from}`]);
+  }
+
+  /** Counts how often something is put off. After three times it's worth a point more. */
+  private static putOff(d: AppData, id: string, fromKey: string, toKey: string) {
+    if (toKey > fromKey) d.game[`moved/${id}`] = (typeof d.game[`moved/${id}`] === 'number' ? (d.game[`moved/${id}`] as number) : 0) + 1;
+  }
+
   // MARK: Derived values
 
   get settings(): AppSettings {
@@ -110,7 +254,7 @@ export class AppStore {
   }
 
   get streak(): number {
-    return currentStreak(new Set(this.data.activeDays), new Date(), this.data.settings.gentleStreaks);
+    return currentStreak(new Set(this.data.activeDays), new Date(), this.data.settings.gentleStreaks, breaks(this.data.game));
   }
 
   task(id: string): PlanTask | undefined {
@@ -121,6 +265,16 @@ export class AppStore {
     const key = dayKey(date);
     const wd = weekday(date);
     return this.data.tasks.filter((t) => occurs(t, key, wd)).sort(taskOrder);
+  }
+
+  /** The next day a repeating task is on, today included and not counting the ones that are done. */
+  nextDay(task: PlanTask): string | undefined {
+    for (let i = 0; i < 15; i++) {
+      const date = addDays(new Date(), i);
+      const key = dayKey(date);
+      if (occurs(task, key, weekday(date)) && !this.statusOf(task, key)) return key;
+    }
+    return undefined;
   }
 
   tasksIn(date: Date, tod: TimeOfDay): PlanTask[] {
@@ -183,7 +337,7 @@ export class AppStore {
       }
       if (Object.keys(map).length) d.status[key] = map;
       else delete d.status[key];
-    });
+    }, becomesDone);
     if (becomesDone) {
       this.justDone = { id: task.id, key, at: Date.now() };
       this.onDone?.();
@@ -225,8 +379,11 @@ export class AppStore {
 
   // MARK: Task CRUD
 
-  addTask(task: PlanTask) {
-    this.mutate((d) => d.tasks.push(task));
+  addTask(task: PlanTask, like?: string) {
+    this.mutate((d) => {
+      d.tasks.push(task);
+      if (like && like !== task.id) AppStore.inherit(d, like, task.id);
+    });
   }
 
   addTasks(tasks: PlanTask[]) {
@@ -266,11 +423,13 @@ export class AppStore {
         const i = d.tasks.findIndex((t) => t.id === task.id);
         if (i >= 0) d.tasks[i] = { ...d.tasks[i], excludedDates: [...d.tasks[i].excludedDates, fromKey] };
         d.tasks.push(copy);
+        AppStore.inherit(d, task.id, copy.id);
       });
     } else {
       this.mutate((d) => {
         const i = d.tasks.findIndex((t) => t.id === task.id);
         if (i >= 0) d.tasks[i] = { ...d.tasks[i], date: toKey };
+        AppStore.putOff(d, task.id, fromKey, toKey);
       });
     }
   }
@@ -278,9 +437,20 @@ export class AppStore {
   /** Puts a dragged task in its new place, on another day too if `to` says so. A routine can change for good, or only on this day. */
   place(task: PlanTask, key: string, spot: Spot, { to = key, onlyThis = false } = {}) {
     const repeats = task.repeatDays.length > 0;
-    if (!repeats) return this.updateTask({ ...placed(task, spot), date: to });
+    if (!repeats) {
+      return this.mutate((d) => {
+        const i = d.tasks.findIndex((t) => t.id === task.id);
+        if (i >= 0) d.tasks[i] = { ...placed(task, spot), date: to };
+        AppStore.putOff(d, task.id, key, to);
+      });
+    }
     if (to === key && (!onlyThis || !changesTime(task, spot))) return this.updateTask(placed(task, spot));
-    const copy: PlanTask = { ...placed(structuredClone(task), spot), id: newId(), repeatDays: [], date: to, startDate: to, excludedDates: [], createdAt: isoNow() };
+    this.takeOut(placed(structuredClone(task), spot), key, to);
+  }
+
+  /** Turns one day of a routine into a task of its own, so it can change without the rest. */
+  private takeOut(task: PlanTask, key: string, to: string) {
+    const copy: PlanTask = { ...task, id: newId(), repeatDays: [], date: to, startDate: to, excludedDates: [], createdAt: isoNow() };
     delete copy.endDate;
     const status = this.data.status[key]?.[task.id];
     const steps = this.data.subtaskDone[`${key}|${task.id}`];
@@ -288,6 +458,7 @@ export class AppStore {
       const i = d.tasks.findIndex((t) => t.id === task.id);
       if (i >= 0) d.tasks[i] = { ...d.tasks[i], excludedDates: [...d.tasks[i].excludedDates, key] };
       d.tasks.push(copy);
+      AppStore.inherit(d, task.id, copy.id);
       if (status) {
         delete d.status[key][task.id];
         if (!Object.keys(d.status[key]).length) delete d.status[key];
@@ -310,7 +481,10 @@ export class AppStore {
   carryOver(items: Leftover[], day: string) {
     if (!items.length) return;
     const ids = new Set(items.map((l) => l.task.id));
-    this.mutate((d) => (d.tasks = d.tasks.map((t) => (ids.has(t.id) ? carriedTo(t, day) : t))));
+    this.mutate((d) => {
+      for (const l of items) if (l.task.date) AppStore.putOff(d, l.task.id, l.task.date, day);
+      d.tasks = d.tasks.map((t) => (ids.has(t.id) ? carriedTo(t, day) : t));
+    });
   }
 
   /** Every tag in use, the most used first. */
@@ -335,7 +509,7 @@ export class AppStore {
     if (task.notes) item.notes = task.notes;
     if (task.subtasks.length) item.subtasks = structuredClone(task.subtasks);
     if (task.tags?.length) item.tags = [...task.tags];
-    this.putItem(item, listId);
+    this.putItem(item, listId, task.id);
     this.deleteTask(task, task.repeatDays.length ? fromKey : undefined);
   }
 
@@ -376,8 +550,11 @@ export class AppStore {
     this.putItem(item, listId);
   }
 
-  putItem(item: TodoItem, listId: string) {
-    this.mutate((d) => d.lists.find((l) => l.id === listId)?.items.push(item));
+  putItem(item: TodoItem, listId: string, like?: string) {
+    this.mutate((d) => {
+      d.lists.find((l) => l.id === listId)?.items.push(item);
+      if (like) AppStore.inherit(d, like, item.id);
+    });
   }
 
   /** Saves an edited item, on another list if that's where it goes now. */
@@ -412,7 +589,7 @@ export class AppStore {
       else delete item.doneAt;
       becameDone = item.done;
       d.totalCompleted = Math.max(0, d.totalCompleted + (becameDone ? 1 : -1));
-    });
+    }, true);
     if (becameDone) this.onDone?.();
     if (becameDone) this.registerActivity(new Date());
     return becameDone;
@@ -443,7 +620,7 @@ export class AppStore {
       id: newId(), title: item.title, emoji: item.emoji, color: Math.floor(Math.random() * 10), minutes: item.minutes ?? guessMinutes(item.title),
       timeOfDay: 'anytime', repeatDays: [], date: today, startDate: today, excludedDates: [], notes: item.notes ?? '', subtasks: structuredClone(item.subtasks ?? []), createdAt: isoNow(),
       ...(item.tags?.length ? { tags: [...item.tags] } : {}),
-    });
+    }, item.id);
   }
 
   sortedItems(listId: string): TodoItem[] {
@@ -464,10 +641,16 @@ export class AppStore {
 
   // MARK: Focus
 
-  addFocus(minutes: number, date = new Date()) {
+  /** Counts focused minutes, for the day and for the task they went into. */
+  addFocus(minutes: number, on?: { id?: string; key?: string }, date = new Date()) {
     if (minutes <= 0) return;
     const key = dayKey(date);
-    this.mutate((d) => (d.focusMinutes[key] = (d.focusMinutes[key] ?? 0) + minutes));
+    this.mutate((d) => {
+      d.focusMinutes[key] = (d.focusMinutes[key] ?? 0) + minutes;
+      if (!on?.id || !on.key) return;
+      const time = `time/${on.key}|${on.id}`;
+      d.game[time] = (typeof d.game[time] === 'number' ? (d.game[time] as number) : 0) + minutes;
+    });
     this.registerActivity(date);
   }
 

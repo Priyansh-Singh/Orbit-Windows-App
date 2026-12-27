@@ -9,12 +9,13 @@ import { CUSTOM_COLOR, customColor, DEFAULT_START, newId, TIME_LABEL, TIMES_OF_D
 import { EmojiBadge, hexOf, itemColor, PASTEL_NAMES, pastel } from '../art';
 import { EmojiPicker } from '../EmojiPicker';
 import { BreakItDown } from '../GeminiSetup';
-import { IconCheck, IconClock, IconEdit, IconPlan, IconRepeat, TodIcon } from '../icons';
+import { IconCheck, IconClock, IconEdit, IconFlag, IconPlan, IconRepeat, TodIcon } from '../icons';
 import { Menu, under, type At } from '../menu';
 import { Calendar, DURATIONS, SheetHead, SheetRow, StepsField } from '../sheet';
 import { ui, useAutoFocus, useEscape } from '../state';
 import { TagsField } from '../tags';
 import { DeleteMenu } from './TaskDetail';
+import { goalName, GoalMenu } from '../planet/Worth';
 
 const WEEK = [2, 3, 4, 5, 6, 7, 1];
 export const PRIORITIES: Priority[] = ['high', 'medium', 'low', 'none'];
@@ -59,7 +60,7 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
   const [kind, setKind] = useState<Repeat>(() => repeatKind(start.repeatDays));
   const [custom, setCustom] = useState<number[]>(() => (start.repeatDays.length ? start.repeatDays : [weekday(draftDay(start))]));
   const [step, setStep] = useState('');
-  const [menu, setMenu] = useState<{ kind: 'where' | 'priority' | 'delete'; at: At } | null>(null);
+  const [menu, setMenu] = useState<{ kind: 'where' | 'priority' | 'delete' | 'goal'; at: At } | null>(null);
   const [touched, setTouched] = useState(false);
   const titleRef = useAutoFocus<HTMLInputElement>();
 
@@ -84,6 +85,8 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
   const pickTime = (t: TimeOfDay) => set({ timeOfDay: t, startMinute: t === 'anytime' || draft.startMinute === undefined ? undefined : DEFAULT_START[t] });
   const setTime = (m: number | undefined) => set(m === undefined ? { startMinute: undefined } : { startMinute: m, timeOfDay: timeOfDayFromMinute(m) });
   const list = store.data.lists.find((l) => l.id === draft.listId);
+  const goal = draft.goal === undefined ? (start.source.kind === 'new' ? undefined : store.goalOf(start.source.kind === 'task' ? start.source.task.id : start.source.item.id)) : draft.goal;
+  const suggested = draft.goal === undefined && !goal ? store.suggestGoal(draft.title) : undefined;
   const minutes = onList ? draft.minutes : draftMinutes(draft);
   const badge = start.source.kind === 'item' && onList ? itemColor(start.source.item.id) : draft.color;
   const repeatValue = kind !== 'custom' ? REPEAT_LABEL[kind] : custom.length > 3 ? `${custom.length} days a week` : WEEK.filter((d) => custom.includes(d)).map(weekdayShortOf).join(', ');
@@ -184,6 +187,8 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
                 )}
               </SheetRow>
             )}
+            <SheetRow menu title="Goal" icon={<IconFlag size={14} />} value={goalName(goal) ?? 'None'} onClick={(e) => setMenu({ kind: 'goal', at: under(e, 'right') })} />
+            {suggested && <div class="suggest"><button type="button" class="btn rounded" onClick={() => set({ goal: suggested })}>For {goalName(suggested)}?</button></div>}
           </div>
 
           <div class="scard pad">
@@ -207,6 +212,7 @@ export function TaskEditor({ start }: { start: EntryDraft }) {
           ))}
         </Menu>
       )}
+      {menu?.kind === 'goal' && <GoalMenu at={menu.at} value={goal} onPick={(g) => set({ goal: g })} onClose={() => setMenu(null)} />}
       {menu?.kind === 'priority' && <PriorityMenu at={menu.at} value={draft.priority} onPick={(priority) => set({ priority })} onClose={() => setMenu(null)} />}
       {menu?.kind === 'delete' && start.source.kind === 'task' && <DeleteMenu task={start.source.task} dayOnly={start.day} at={menu.at} onClose={() => setMenu(null)} onDeleted={close} />}
       {menu?.kind === 'delete' && start.source.kind === 'item' && (

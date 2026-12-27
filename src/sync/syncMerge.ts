@@ -190,6 +190,7 @@ export function mergeV1(baseIn: AppData | undefined, local: AppData, incoming: A
   out.totalCompleted = base ? Math.max(0, local.totalCompleted + remote.totalCompleted - base.totalCompleted) : Math.max(local.totalCompleted, remote.totalCompleted);
   out.focusMinutes = mergeCounters(base?.focusMinutes, local.focusMinutes, remote.focusMinutes);
   out.proposals = fromMap(mergeDictionary(toMap(base?.proposals ?? {}), toMap(local.proposals), toMap(remote.proposals)));
+  out.game = fromMap(mergeDictionary(toMap(base?.game ?? {}), toMap(local.game), toMap(remote.game), jsonEqual));
   return out;
 }
 

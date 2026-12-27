@@ -57,6 +57,10 @@ export const IconKey = (p: P) => <S {...p}><circle cx="8" cy="15" r="4" /><path 
 export const IconSpark = (p: P) => <S {...p}><path d="M12 3l1.9 6.1L20 11l-6.1 1.9L12 19l-1.9-6.1L4 11l6.1-1.9zM19 16v4M17 18h4" /></S>;
 export const IconSteps = (p: P) => <S {...p}><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></S>;
 
+export const IconPlanet = (p: P) => <S {...p}><circle cx="12" cy="12" r="5.6" /><path d="M17.3 9.4c2.7-.6 4.6-.5 5 .5.6 1.5-3.5 4.3-9.1 6.3s-10.7 2.4-11.3.9c-.4-1 1-2.5 3.5-4" /></S>;
+export const IconProbe = (p: P) => <S {...p}><path d="M12 3.5c2.6 2 3.8 4.6 3.8 7.5 0 2-.5 3.7-1.3 5h-5c-.8-1.3-1.300-3-1.300-5 0-2.900 1.200-5.500 3.800-7.500zM8.6 12.5L5.5 15v3.5l3.4-1.6M15.4 12.5l3.1 2.500v3.500l-3.400-1.600M12 19v2" /><circle cx="12" cy="9.8" r="1.5" /></S>;
+export const IconFlag = (p: P) => <S {...p}><path d="M6 21V4M6 5c4-2.500 7 2 12 0v8c-5 2-8-2.500-12 0" /></S>;
+
 export const IconCloud = ({ ok = true, size = 14 }: { ok?: boolean; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={ok ? '#9A9AA0' : '#F2A7B5'} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z" />

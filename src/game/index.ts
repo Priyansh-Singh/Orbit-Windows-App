@@ -1,7 +1,7 @@
 // The same rules for the iPhone app (JavaScriptCore) and the planner skill (node): everything goes in and out as JSON text.
-import { listFor, match, pointsAt, roughPoints } from './match';
-import { act, settle, suggestGoal, view, type Action, type Changes, type GameInput } from './rules';
-import { nightSheet } from './sheet';
+import { sameAs } from './match';
+import { act, Book, freshWord, priceOf, settle, suggestGoal, view, type Action, type Changes, type GameInput } from './rules';
+import { barsFor, nightSheet, type SheetInput } from './sheet';
 import { FINDS } from './worldNames';
 
 let kept: Record<string, unknown> = {};
@@ -34,11 +34,7 @@ export function run(input: string, action = ''): string {
 
 /** What a title is worth before it's a task, for the add page. */
 export function price(title: string, minutes: number, repeats = false, game = ''): string {
-  const own: Record<string, object> = {};
-  for (const [k, v] of Object.entries(game ? (JSON.parse(game) as Record<string, unknown>) : kept)) if (k.startsWith('type/') && v && typeof v === 'object') own[k.slice(5)] = v;
-  const kind = match(title, listFor(own));
-  if (!kind) return JSON.stringify({ p: roughPoints(minutes), by: 'guess', why: '', rough: true, big: false });
-  return JSON.stringify({ p: pointsAt(kind, minutes), by: 'list', why: kind.why, rough: false, big: kind.growth === '!' && minutes >= 300 && !repeats, kind: kind.id, name: kind.name });
+  return JSON.stringify(priceOf(game ? (JSON.parse(game) as Record<string, unknown>) : kept, title, minutes, repeats));
 }
 
 export function suggest(input: string, title: string): string {
@@ -49,8 +45,23 @@ export function suggest(input: string, title: string): string {
 
 /** Everything the game master needs to know about today, as text. */
 export function sheet(input: string): string {
-  return nightSheet(JSON.parse(input) as GameInput & Parameters<typeof nightSheet>[0]);
+  return nightSheet(JSON.parse(input) as SheetInput);
 }
+
+/** The whole price list, his own prices included: id -> name, points, minutes, why. */
+export function kinds(input: string): string {
+  const game = (JSON.parse(input) as GameInput).game ?? kept;
+  return JSON.stringify(Object.fromEntries(new Book({ today: '', tasks: [], status: {}, lists: [], moods: {}, game }).index.kinds.map((k) => [k.id, { name: k.name, points: k.points, minutes: k.minutes, why: k.why }])));
+}
+
+/** The words a price belongs to: the same for "Study physics" and "studying Physics!". */
+export const same = (title: string): string => sameAs(title);
+
+/** The bar the app would pick for a day, and the lowest and highest one it allows. */
+export const bars = (input: string, day: string): string => JSON.stringify(barsFor(JSON.parse(input) as GameInput, day));
+
+/** A word for a new planet, so it's unlike any other. */
+export const word = (title: string, game = ''): string => freshWord(game ? (JSON.parse(game) as Record<string, unknown>) : kept, title);
 
 export const finds = JSON.stringify(FINDS);
 export { act, settle, view };

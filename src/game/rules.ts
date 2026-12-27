@@ -35,9 +35,11 @@ export interface GameInput {
   game: Record<string, unknown>;
   /** When only recent days are sent along, the first of them. Older days are left as they are. */
   from?: string;
+  /** Something was ticked off just now, at this many minutes after midnight. */
+  now?: number;
 }
 
-const RECORDS = new Set(['game', 'type', 'price', 'earn', 'bar', 'cut', 'more', 'goal', 'end', 'far', 'link', 'tally', 'level', 'stage', 'probe', 'seen', 'rest', 'note', 'idea', 'moved', 'guide', 'block']);
+const RECORDS = new Set(['game', 'type', 'price', 'earn', 'bar', 'cut', 'more', 'goal', 'end', 'far', 'link', 'tally', 'level', 'stage', 'probe', 'seen', 'rest', 'note', 'idea', 'moved', 'guide', 'block', 'time']);
 export const isGameKey = (key: string): boolean => RECORDS.has(key.slice(0, Math.max(0, key.indexOf('/'))));
 
 // MARK: Days
@@ -84,7 +86,8 @@ const STEP = 0.06;
 /** A one-off of at least this long can fill a whole day. */
 export const BIG_DAY = 300;
 export const QUIET_AFTER = 7;
-export const LIMITS = { planets: 2, moons: 3, comets: 3 };
+/** How many at once. A planet's own big steps count apart from other moons. */
+export const LIMITS = { planets: 2, moons: 3, steps: 8, comets: 3 };
 /** Where each stage starts, on the drawing's own scale from 0 to 100. */
 const STAGE_AT = [0, 12, 25, 38, 52, 65, 79, 94, 100];
 
@@ -116,6 +119,8 @@ interface Earn {
   s?: number;
   g?: string;
   said?: string;
+  /** When it was ticked, in minutes after midnight. */
+  t?: number;
   rec: Rec;
 }
 
@@ -157,6 +162,7 @@ class Book {
     if (num(o.s) !== undefined) e.s = between(0, num(o.s)!, 1);
     if (o.g) e.g = text(o.g);
     if (o.said) e.said = text(o.said);
+    if (num(o.t) !== undefined) e.t = num(o.t);
     list.set(task, e);
   }
 
@@ -203,6 +209,14 @@ class Book {
       if (e.n) seen.add(e.n);
     }
     return { points, count: list.length, big: list.some((e) => e.b && e.s === undefined) };
+  }
+
+  /** Days on a break from that day until today. */
+  rested(since: string): number {
+    if (!this.all('rest').size) return 0;
+    let n = 0;
+    for (let d = since, i = 0; d < this.input.today && i < 2000; d = plusDays(d, 1), i++) if (this.resting(d)) n++;
+    return n;
   }
 
   resting(day: string): boolean {
@@ -378,7 +392,8 @@ function goalViews(book: Book): Map<string, GoalView> {
     if (!e.g || e.p <= 0) continue;
     for (const id of new Set([e.g, parent.get(e.g) || e.g])) {
       const w = work.get(id) ?? work.set(id, { days: new Set(), minutes: 0, recent: 0 }).get(id)!;
-      const m = e.m * (e.s ?? 1);
+      // The timer knows how long it really took. Otherwise it's the plan.
+      const m = num(book.all('time').get(`${day}|${e.id}`)) ?? e.m * (e.s ?? 1);
       w.days.add(day);
       w.minutes += m;
       if (daysBetween(day, today) < 28) w.recent += m;
@@ -396,7 +411,8 @@ function goalViews(book: Book): Map<string, GoalView> {
       id, title: text(g.title), emoji: text(g.emoji) || '🪐', kind, measure, made, state, progress: 0,
       hours: Math.round(w.minutes / 6) / 10, late: false, worked: w.days.size, tasks: (linked.get(id) ?? []).filter((t) => known.has(t)),
     };
-    if (isDay(g.due)) view.due = g.due;
+    // A break moves the date by as many days as it took.
+    if (isDay(g.due)) view.due = plusDays(g.due, book.rested(isDay(g.dueSet) ? g.dueSet : made));
     if (isDay(end?.day)) view.ended = end!.day as string;
     if (text(g.of)) view.of = text(g.of);
     if (num(g.share)) view.share = num(g.share);
@@ -545,6 +561,7 @@ export function settle(input: GameInput): Changes {
     // A rough price that turned out too low is made up for. One that was too high stays.
     else if (old.r && !price.rough) value.p = Math.max(old.p, Math.min(10, price.p + extra));
     if (price.kind && !old) value.k = price.kind;
+    if (!old && day === today && num(input.now) !== undefined) value.t = input.now;
     if (price.rough && (!old || old.r)) value.r = true;
     else delete value.r;
     if (price.big && (!old || old.r || old.s !== undefined || price.by === 'claude')) value.b = true;
@@ -721,11 +738,20 @@ export function view(input: GameInput): GameView {
       }),
     };
   }
+  // Without one from Claude, yesterday in plain numbers.
+  const past = days[days.length - 2];
+  if (!out.checkIn && past && past.day === plusDays(today, -1) && past.count && !past.resting) out.checkIn = { day: past.day, text: plainWords(past, now), kind: 'plain', ideas: [] };
   for (const [from, v] of book.all('rest')) if (isDay(from) && book.resting(today) && from <= today) {
     const to = rec(v)?.to;
     if (!isDay(to) || to >= today) out.rest = { from, ...(isDay(to) ? { to } : {}) };
   }
   return out;
+}
+
+function plainWords(d: DayView, now: DayView): string {
+  const did = `${d.count} ${d.count === 1 ? 'thing' : 'things'} done, for ${d.points} ${d.points === 1 ? 'point' : 'points'}.`;
+  const how = d.big ? 'A big day, so take it slowly today.' : d.gain >= 1 ? 'That was a good day.' : d.gain >= 0.5 ? 'That was over half a good day, and it counts.' : 'A small day, and it counts.';
+  return `Yesterday: ${did} ${how} Today needs ${now.bar} points.`;
 }
 
 // MARK: Things the person does
@@ -752,6 +778,18 @@ export type Action =
   | { do: 'moved'; id: string }
   | { do: 'price'; id: string; p: number; by: 'you' | 'gemini'; why?: string; big?: boolean }
   | { do: 'block'; day: string; id: string; v: string };
+
+/** What something would be worth, before it's a task. */
+export function priceOf(game: Record<string, unknown>, title: string, minutes: number, repeats = false): Price {
+  const own = Object.fromEntries(Object.entries(game).filter(([k]) => k.startsWith('type/')));
+  return new Book({ today: '', tasks: [], status: {}, lists: [], moods: {}, game: own }).price({ id: '', title, minutes, repeats });
+}
+
+/** The breaks in the records, as a quick question: is this day one of them? */
+export function breaks(game: Record<string, unknown>): (day: string) => boolean {
+  const all = Object.entries(game).filter(([k]) => k.startsWith('rest/')).map(([k, v]) => ({ from: k.slice(5), to: rec(v)?.to })).filter((r) => isDay(r.from));
+  return (day) => all.some((r) => day >= r.from && (!isDay(r.to) || day <= r.to));
+}
 
 /** The records that one action writes. Settling comes after. */
 export function act(input: GameInput, a: Action): Changes {
@@ -888,6 +926,17 @@ export function suggestGoal(input: GameInput, title: string): string | undefined
     }
   }
   return best;
+}
+
+/** A word nobody else has for a new planet, so no two are the same, and not a world that's already in the sky. */
+export function freshWord(game: Record<string, unknown>, title: string, random: () => number = Math.random): string {
+  const taken = new Set(Object.entries(game).filter(([k, v]) => k.startsWith('goal/') && rec(v)?.kind === 'planet').map(([, v]) => worldOf(text(rec(v)!.word) || text(rec(v)!.title)).world));
+  let word = '';
+  for (let i = 0; i < 12; i++) {
+    word = `${title}#${Math.floor(random() * 0xffffff).toString(16).padStart(6, '0')}`;
+    if (!taken.has(worldOf(word).world)) break;
+  }
+  return word;
 }
 
 export { levelFor, reachedAt, replay, Book };

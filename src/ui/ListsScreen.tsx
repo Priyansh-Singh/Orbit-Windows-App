@@ -10,6 +10,7 @@ import { PRIORITY_TITLE, type Priority, type TodoItem, type TodoList } from '../
 import { Check, EmojiBadge, itemColor, PlannerOrb } from './art';
 import { IconCheck, IconDown, IconEdit, IconMore, IconPlan, IconPlus, IconRefresh, IconTrash, IconX } from './icons';
 import { Confirm, Dialog, Menu, under, type At } from './menu';
+import { Points } from './plan/common';
 import { PRIORITIES, priorityName } from './plan/TaskEditor';
 import { EmojiPicker } from './EmojiPicker';
 import { useSettling, type Settling } from './settle';
@@ -47,7 +48,9 @@ export function itemExtras(item: TodoItem): string {
 function ItemRow({ item, list, motion = '' }: { item: TodoItem; list: TodoList; motion?: string }) {
   const [menu, setMenu] = useState<At | null>(null);
   const toggle = () => {
-    if (store.toggleItem(item.id, list.id)) ui.celebrate();
+    if (!store.toggleItem(item.id, list.id)) return;
+    ui.celebrate();
+    ui.showPaid(item.id, dayKey(new Date()));
   };
   const extras = itemExtras(item);
   return (
@@ -60,6 +63,7 @@ function ItemRow({ item, list, motion = '' }: { item: TodoItem; list: TodoList; 
         {!item.done && <button class="iconbtn" aria-label="Add to today's plan" title="Add to today's plan" onClick={() => (store.scheduleToday(item), ui.say(`${item.title} is on today's plan`))}><IconPlan size={14} /></button>}
         <button class="iconbtn" aria-label="More" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY })}><IconMore size={14} /></button>
       </span>
+      <Points id={item.id} day={item.done && item.doneAt ? dayKey(new Date(item.doneAt)) : undefined} />
       <button class="checkbtn" aria-label={item.done ? `Mark ${item.title} not done` : `Finish ${item.title}`} onClick={toggle}>
         <Check state={item.done ? 'done' : undefined} ring={justDone(item)} />
       </button>

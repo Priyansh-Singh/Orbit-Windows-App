@@ -14,6 +14,7 @@ import { Calendar, SheetHead, StepInput } from '../sheet';
 import { ui, useSubscribe, type DetailRequest } from '../state';
 import { Tag } from '../tags';
 import { finish } from './common';
+import { Worth } from '../planet/Worth';
 
 /** Points the timer at the task and opens the Focus screen, ready to start, like the iPhone does. */
 export function goFocus(task: PlanTask, key: string) {
@@ -121,6 +122,7 @@ export function TaskDetail({ request }: { request: DetailRequest }) {
           {task.autoStart && <span><IconStart size={14} />Starts its own timer</span>}
           {!!task.tags?.length && <span class="tagline">{task.tags.map((t) => <Tag key={t} name={t} />)}</span>}
         </div>
+        {status !== 'skipped' && <Worth id={task.id} day={key} title={task.title} minutes={task.minutes} done={status === 'done'} />}
         <div class="acts2">
           <button class="act" aria-haspopup="menu" onClick={(e) => setLists(under(e))}><IconInbox size={16} />Move to list</button>
           <button class="act" onClick={() => startTask(task, key)}><IconStart size={16} />Start task</button>

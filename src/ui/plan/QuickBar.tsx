@@ -10,6 +10,7 @@ import { above, Menu, type At } from '../menu';
 import { DURATIONS, useSpeak } from '../sheet';
 import { ui, useEscape } from '../state';
 import { PriorityMenu, priorityName } from './TaskEditor';
+import { goalName } from '../planet/Worth';
 
 /** "What's next?" for today, "Something for Thursday" this week, "Something for Thu, Dec 17" further away. */
 function prompt(d: EntryDraft): string {
@@ -50,6 +51,8 @@ export function QuickBar({ start }: { start: EntryDraft }) {
     <button type="button" class="qchip" aria-label={label} aria-haspopup="menu" onClick={(e) => setMenu({ kind, at: above(e) })}>{text}</button>
   );
   const list = store.data.lists.find((l) => l.id === draft.listId);
+  const worth = typed ? store.priceOf(draft.title, draftMinutes(draft)) : undefined;
+  const goal = draft.goal ?? (draft.goal === undefined ? store.suggestGoal(draft.title) : undefined);
 
   return (
     <div class="scrim low" onMouseDown={(e) => {
@@ -73,7 +76,9 @@ export function QuickBar({ start }: { start: EntryDraft }) {
               {chip('duration', `Duration, ${longDuration(draftMinutes(draft))}`, duration(draftMinutes(draft)))}
             </>
           )}
+          {goal && <button type="button" class={`qchip ${draft.goal ? 'on' : 'maybe'}`} aria-pressed={!!draft.goal} title={draft.goal ? 'For this goal' : 'Is it for this goal? Click to say yes'} onClick={() => (pick({ goal: draft.goal ? null : goal }), field.current?.focus())}>{goalName(goal)}{draft.goal ? '' : '?'}</button>}
           <button type="button" class="qchip" aria-label="More options" title="More options" onClick={() => ui.set({ quick: null, editor: draft })}>•••</button>
+          {worth && <span class={`pts ${worth.rough ? 'rough' : ''}`} title={worth.why || 'A rough guess, until Claude looks at it'}>{worth.big ? 'Big day' : `${worth.rough ? '~' : ''}${worth.p}`}</span>}
           <span style={{ flex: 1 }} />
           {typed ? (
             <button type="submit" class="lightcap"><IconUp size={13} />Add</button>

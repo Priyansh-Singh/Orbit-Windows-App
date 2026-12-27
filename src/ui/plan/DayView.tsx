@@ -13,7 +13,8 @@ import type { DayEvent } from '../../model/calendar';
 import { Check, EmojiBadge } from '../art';
 import { IconBell, IconCheck, IconDown, IconFocus, IconLeft, IconMore, IconPlus, IconRight, IconSmile, IconSpark, IconX, TodIcon } from '../icons';
 import { ui, useSubscribe } from '../state';
-import { finish, matches, openDetail, openMenu } from './common';
+import { finish, matches, openDetail, openMenu, Points } from './common';
+import { AskClaude, CheckInCard, Ring } from '../planet/parts';
 import { grab, nudge } from './drag';
 import { EventCard, eventsFor, mix } from './Events';
 import { LeftoversCard } from './Leftovers';
@@ -82,6 +83,7 @@ function TaskCard({ task, dateKey, upNext = false, finished = false, motion = ''
         <button class="more" aria-label={`More for ${task.title}`} onClick={(e) => openMenu(task, dateKey, e)}>
           <IconMore size={14} />
         </button>
+        {status !== 'skipped' && <Points id={task.id} day={status ? dateKey : undefined} />}
         <button class="checkbtn" aria-label={status === 'done' ? `Mark ${task.title} not done` : `Finish ${task.title}`} onClick={onCheck} onDblClick={onSkip}>
           <Check state={status} ring={just} />
         </button>
@@ -239,6 +241,21 @@ function Tips() {
   );
 }
 
+/** How close today is to a good day. */
+function DayPoints() {
+  const { today } = store.game;
+  return (
+    <>
+      <span style={{ flex: 1 }} />
+      <AskClaude />
+      <button class="daypts" title="Open the Planet tab" onClick={() => ui.set({ screen: 'planet' })}>
+        <Ring size={20} width={3.5} fraction={today.big ? 1 : today.points / today.bar} />
+        {today.big ? 'A big day' : today.gain >= 1 ? `${today.points} points, a good day ✨` : `${today.points} of ${today.bar} points`}
+      </button>
+    </>
+  );
+}
+
 function progressText(done: number, skipped: number, total: number): string {
   if (total > 0 && done + skipped === total) return 'All wrapped up ✨';
   if (skipped > 0) return `${done} of ${total} done · ${skipped} skipped`;
@@ -260,12 +277,14 @@ export function DayView({ date }: { date: Date }) {
   return (
     <div class="scroll">
       <WeekStrip date={date} />
+      {isToday(date) && !ui.search.trim() && <CheckInCard onPlan />}
       {isToday(date) && !ui.search.trim() && <LeftoversCard />}
       {isToday(date) && !ui.search.trim() && <Tips />}
       {p.total > 0 && (
         <div class="progressrow">
           <div class="capsule"><div style={{ width: `${Math.max(4, Math.round(fraction * 100))}%` }} /></div>
           <span>{progressText(p.done, p.skipped, p.total)}</span>
+          {isToday(date) && <DayPoints />}
         </div>
       )}
       {ui.search.trim() && !all.length && !events.length ? (

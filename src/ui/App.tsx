@@ -10,7 +10,7 @@ import { engine } from '../sync/engine';
 import { finishFocusTask, open } from '../shell';
 import { pendingProposals } from '../sync/proposals';
 import { Check, Confetti, Dial, FocusRing, focusFace, OrbitLogo, StreakBadges } from './art';
-import { IconCheck, IconCloud, IconFocus, IconLists, IconMini, IconPause, IconPlan, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin, WinRestore } from './icons';
+import { IconCheck, IconCloud, IconFocus, IconLists, IconMini, IconPause, IconPlan, IconPlanet, IconPlay, IconProgress, IconSettings, WinClose, WinMax, WinMin, WinRestore } from './icons';
 import { ui, useEscape, useSubscribe, type Screen } from './state';
 import { PlanScreen } from './plan/PlanScreen';
 import { QuickBar } from './plan/QuickBar';
@@ -24,6 +24,9 @@ import { ClaudePanel } from './ClaudePanel';
 import { FocusScreen } from './FocusScreen';
 import { justDone, ListsScreen } from './ListsScreen';
 import { JourneyScreen } from './JourneyScreen';
+import { GoalEditor } from './planet/GoalEditor';
+import { News, Paid } from './planet/News';
+import { GoalCard, PlanetAside, PlanetScreen } from './planet/PlanetScreen';
 import { StreakIcon } from './StreakIcon';
 import { STREAK_ICONS } from './streakIcons';
 import { ReflectionDialog, ReflectionPanel } from './Reflection';
@@ -65,6 +68,7 @@ const NAV: { id: Screen; label: string; icon: () => preact.JSX.Element }[] = [
   { id: 'plan', label: 'Plan', icon: () => <IconPlan /> },
   { id: 'lists', label: 'To-do lists', icon: () => <IconLists /> },
   { id: 'focus', label: 'Focus', icon: () => <IconFocus /> },
+  { id: 'planet', label: 'Planet', icon: () => <IconPlanet /> },
   { id: 'progress', label: 'Progress', icon: () => <IconProgress /> },
   { id: 'settings', label: 'Settings', icon: () => <IconSettings /> },
 ];
@@ -141,6 +145,7 @@ function InboxCard() {
 
 function Nav() {
   useSubscribe(store, ui);
+  const waiting = store.game.probes.length;
   return (
     <nav class="nav" aria-label="Main">
       <div class="brand">
@@ -152,6 +157,7 @@ function Nav() {
           <button key={n.id} class={`navbtn ${ui.screen === n.id ? 'on' : ''}`} onClick={() => ui.set({ screen: n.id })}>
             {n.icon()}
             <span>{n.label}</span>
+            {n.id === 'planet' && waiting > 0 && <i class="count" title={`${waiting} probe${waiting === 1 ? '' : 's'} ready`}>{waiting}</i>}
           </button>
         ))}
       </div>
@@ -214,6 +220,10 @@ export function App() {
     case 'focus':
       main = <FocusScreen />;
       break;
+    case 'planet':
+      main = <PlanetScreen />;
+      aside = <PlanetAside />;
+      break;
     case 'progress':
       main = <JourneyScreen />;
       aside = <ReflectionPanel />;
@@ -240,13 +250,17 @@ export function App() {
       {ui.reflect && <ReflectionDialog key={ui.reflect} day={ui.reflect} />}
       {ui.brainDump && <BrainDump />}
       {ui.leftovers && <LeftoversDialog />}
+      {ui.goalCard && <GoalCard key={ui.goalCard} id={ui.goalCard} />}
+      {ui.goal && <GoalEditor {...ui.goal} />}
       {ui.menu && <TaskMenu request={ui.menu} />}
       {ui.event && <EventMenu request={ui.event} />}
       {ui.retime && <RetimeMenu request={ui.retime} />}
       <Trophy />
+      {!store.pendingTrophy && !ui.detail && !ui.quick && !ui.editor && !ui.reflect && !ui.brainDump && !ui.leftovers && !ui.goal && !ui.goalCard && <News />}
       <Confetti burst={ui.burst} />
+      <Paid />
       {ui.toast && (
-        <div class="rise" role="status" style={{ position: 'fixed', left: '50%', bottom: 22, transform: 'translateX(-50%)', zIndex: 70, padding: '9px 14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--line-strong)', fontSize: 12.5, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
+        <div class="rise" role="status" style={{ position: 'fixed', left: '50%', bottom: ui.paid ? 78 : 22, transform: 'translateX(-50%)', zIndex: 70, padding: '9px 14px', borderRadius: 10, background: 'var(--raised)', border: '1px solid var(--line-strong)', fontSize: 12.5, boxShadow: '0 12px 32px rgba(0,0,0,.5)' }}>
           {ui.toast}
         </div>
       )}

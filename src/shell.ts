@@ -9,6 +9,7 @@ import { parseBrainDump } from './model/brainDump';
 import { addDays, dateFromKey, dayKey, isToday } from './model/day';
 import { store } from './model/store';
 import { isoNow, newId, type PlanTask } from './model/types';
+import { startPricing } from './pricing';
 import { Reminders } from './reminders';
 import { EV_AWAKE, EV_COMMAND, EV_FOCUS, EV_HELLO, EV_STATE, type Command, type Mirror } from './remote';
 import { engine } from './sync/engine';
@@ -246,7 +247,7 @@ export async function startMain() {
   store.subscribe(() => applyLook(store.settings, true));
   store.onDone = () => playDone(store.settings.doneSound);
   void gemini.load();
-  focus.onFocused = (minutes) => store.addFocus(minutes);
+  focus.onFocused = (minutes) => store.addFocus(minutes, { id: focus.taskId, key: focus.taskKey });
   focus.onFinished = () => ui.celebrate();
   focus.onStepDone = (stepId, taskId, key) => {
     const task = store.task(taskId);
@@ -261,6 +262,7 @@ export async function startServices() {
   await engine.attach(store).catch((e) => console.error('sync', e));
   void new Reminders(store).start();
   void calendars.load();
+  startPricing();
 
   store.subscribe(() => (broadcastState(), updateTray()));
   engine.subscribe(broadcastState);
